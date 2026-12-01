@@ -20,24 +20,7 @@ variable "github_repo" {
   default     = "paynorte-devsecops"
 }
 
-variable "alert_email" {
-  description = "E-mail que recebe alertas de segurança (WAF, GuardDuty, custo)"
-  type        = string
-}
-
-variable "monthly_budget_usd" {
-  description = "Orçamento mensal; alerta em 80% e 100%"
-  type        = number
-  default     = 30
-}
-
 # ---- Liga/desliga por custo e por pré-requisito ----
-variable "enable_audit_baseline" {
-  description = "CloudTrail, Config, GuardDuty, Security Hub, Access Analyzer"
-  type        = bool
-  default     = true
-}
-
 variable "enable_waf" {
   description = "Web ACL da API Pix (custo fixo ~US$ 20/mês com Bot Control). Precisa de um ALB para associar."
   type        = bool
@@ -54,4 +37,16 @@ variable "enable_identity_center" {
   description = "Permission sets do IAM Identity Center (exige instância de organização)"
   type        = bool
   default     = false
+}
+
+variable "security_alerts_topic_arn" {
+  description = "Tópico SNS de alertas criado pelo módulo audit/ (vazio = alarmes sem ação)"
+  type        = string
+  default     = ""
+}
+
+variable "logs_kms_key_arn" {
+  description = "Chave KMS para criptografar logs do WAF (vazio = chave gerenciada pela AWS)"
+  type        = string
+  default     = ""
 }

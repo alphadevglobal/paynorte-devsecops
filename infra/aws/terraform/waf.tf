@@ -12,7 +12,7 @@
 
 locals {
   waf_enabled     = var.enable_waf
-  waf_kms_key_arn = var.enable_audit_baseline ? aws_kms_key.security[0].arn : null
+  waf_kms_key_arn = var.logs_kms_key_arn == "" ? null : var.logs_kms_key_arn
   key_lookup_path = "/api/v1/pix/keys/"
 }
 
@@ -318,8 +318,8 @@ resource "aws_cloudwatch_log_resource_policy" "waf" {
       Action    = ["logs:CreateLogStream", "logs:PutLogEvents"]
       Resource  = "${aws_cloudwatch_log_group.waf[0].arn}:*"
       Condition = {
-        StringEquals = { "aws:SourceAccount" = local.account_id }
-        ArnLike      = { "aws:SourceArn" = "arn:${data.aws_partition.current.partition}:logs:${var.region}:${local.account_id}:*" }
+        StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
+        ArnLike      = { "aws:SourceArn" = "arn:${data.aws_partition.current.partition}:logs:${var.region}:${data.aws_caller_identity.current.account_id}:*" }
       }
     }]
   })
@@ -355,5 +355,5 @@ resource "aws_cloudwatch_metric_alarm" "waf_enumeration" {
   threshold           = each.value
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
-  alarm_actions       = var.enable_audit_baseline ? [aws_sns_topic.security_alerts[0].arn] : []
+  alarm_actions       = var.security_alerts_topic_arn == "" ? [] : [var.security_alerts_topic_arn]
 }
