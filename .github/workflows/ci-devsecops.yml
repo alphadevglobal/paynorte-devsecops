@@ -122,11 +122,27 @@ jobs:
 
   sca:
     name: "4 · SCA — dependências (Trivy)"
+    # Depende do build para reaproveitar o cache ~/.m2: o Trivy resolve POM pai e BOMs
+    # pelo repositório local, sem consultar o Maven Central (que aplica rate limit
+    # por IP aos runners compartilhados e derrubava o scan com HTTP 429).
+    needs: build-test
     runs-on: ubuntu-latest
+    env:
+      TRIVY_OFFLINE_SCAN: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Popular o repositório Maven local
+        working-directory: app
+        run: mvn -B -ntp -q dependency:go-offline
 
       - name: Relatório HIGH/CRITICAL (não bloqueia)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
