@@ -7,6 +7,11 @@
 Tempo total: ~45 min. Os passos que envolvem senha, MFA e aceite de termos são feitos
 no console; o resto é Terraform, executado com o perfil SSO já configurado.
 
+> **Idioma do console.** O console da AWS pode estar em português ou em inglês (segue o
+> idioma do navegador). Por isso cada botão aparece aqui nos dois: **Português** (*English*).
+> A tradução da AWS pode variar um pouco; na dúvida, use o **link direto** de cada passo.
+> Para trocar o idioma: <https://console.aws.amazon.com/settings/home> → **Idioma** (*Language*).
+
 ---
 
 ## Parte A — Blindar a conta root (10 min)
@@ -14,48 +19,70 @@ no console; o resto é Terraform, executado com o perfil SSO já configurado.
 A conta root (e-mail usado no cadastro) tem poder ilimitado. Ela será usada só agora e
 depois guardada.
 
-1. Entre em <https://console.aws.amazon.com> como **Root user** com o e-mail da conta.
-2. Canto superior direito → nome da conta → **Security credentials**.
-3. Em **Multi-factor authentication (MFA)** → **Assign MFA device**.
-   - Prefira **Passkey ou chave de segurança**; alternativa: **Authenticator app**.
+1. Entre em <https://console.aws.amazon.com> escolhendo **Usuário raiz** (*Root user*) e o
+   e-mail da conta. Se a tela pedir "ID da conta ou alias" e nome de usuário, você está no login
+   de **usuário do IAM** (*IAM user*): volte e escolha "Usuário raiz".
+2. Abra as credenciais da raiz pelo **link direto**:
+   <https://console.aws.amazon.com/iam/home#/security_credentials>
+   - Pelo menu: canto superior direito → nome da conta → **Credenciais de segurança** (*Security credentials*).
+   - Ou: busque **IAM** na barra do topo → painel do IAM → quadro **Recomendações de segurança**
+     (*Security recommendations*) → **Adicionar MFA para o usuário raiz** (*Add MFA for root user*).
+   - Se aparecer erro de permissão, você não está como raiz (veja o passo 1). Conta recém-criada
+     pode levar alguns minutos (às vezes até 24 h) para ser ativada; a AWS avisa por e-mail.
+3. Em **Autenticação multifator (MFA)** (*Multi-factor authentication*) → **Atribuir dispositivo
+   MFA** (*Assign MFA device*).
+   - Prefira **Chave de acesso ou chave de segurança** (*Passkey or security key*); alternativa:
+     **Aplicativo autenticador** (*Authenticator app*).
    - Registre **dois** dispositivos (um reserva guardado em local seguro).
-4. Na mesma página, em **Access keys**, confirme que **não existe nenhuma**. Se existir, apague.
-5. Nome da conta → **Account** → **Alternate contacts**: preencha *Security*, *Billing* e
-   *Operations* (para a AWS avisar sobre incidentes).
-6. Na mesma página **Account** → **IAM user and role access to Billing information** →
-   **Edit** → **Activate** (assim o seu usuário SSO consegue ver custos sem usar root).
+4. Na mesma página, em **Chaves de acesso** (*Access keys*), confirme que **não existe nenhuma**.
+   Se existir, exclua.
+5. Abra a página da conta: <https://console.aws.amazon.com/billing/home#/account>
+   (menu: nome da conta → **Conta** / *Account*). Em **Contatos alternativos** (*Alternate contacts*)
+   preencha *Segurança*, *Faturamento* e *Operações* (para a AWS avisar sobre incidentes).
+6. Na mesma página, em **Acesso de usuários e perfis do IAM às informações de faturamento**
+   (*IAM user and role access to Billing information*) → **Editar** (*Edit*) → **Ativar** (*Activate*).
+   Assim o seu usuário SSO consegue ver custos sem usar a raiz.
 
 ## Parte B — AWS Organizations (5 min)
 
 Organizations é gratuito e é pré-requisito para SSO em contas AWS e para SCPs (guardrails).
 
-7. Console → **AWS Organizations** → **Create an organization** (all features).
-   Esta conta passa a ser a *management account*.
-8. *(Opcional, para demonstrar segregação de ambientes)*: **Add an AWS account** →
-   **Create an AWS account** para `paynorte-dev` e `paynorte-prod`.
-   Cada conta precisa de um e-mail único — se o seu provedor aceitar, use
-   `contato+paynorte-dev@seudominio` e `contato+paynorte-prod@seudominio`.
-   Crie a OU **Workloads** e mova as duas contas para ela.
+7. Abra <https://console.aws.amazon.com/organizations/v2/home> → **Criar uma organização**
+   (*Create an organization*), com todos os recursos. Esta conta passa a ser a conta de
+   gerenciamento (*management account*).
+8. *(Opcional, para demonstrar segregação de ambientes)*: **Adicionar uma conta da AWS**
+   (*Add an AWS account*) → **Criar uma conta da AWS** (*Create an AWS account*) para
+   `paynorte-dev` e `paynorte-prod`. Cada conta precisa de um e-mail único — se o seu provedor
+   aceitar, use `contato+paynorte-dev@seudominio` e `contato+paynorte-prod@seudominio`.
+   Crie a unidade organizacional (*OU*) **Workloads** e mova as duas contas para ela.
 
 ## Parte C — IAM Identity Center / SSO (15 min)
 
-9. Console → **IAM Identity Center** → confira que a região no topo é **São Paulo (sa-east-1)**
-   → **Enable** (instância de organização).
-10. **Settings** → **Authentication** → **Multi-factor authentication** → **Configure**:
-    - *Prompt users for MFA*: **Every time they sign in**
-    - *Users can authenticate with*: **Security keys and built-in authenticators** + **Authenticator apps**
-    - *If a user does not yet have a registered MFA device*: **Require them to register an MFA device at sign in**
-11. **Groups** → **Create group** → `platform-admins`.
-12. **Users** → **Add user** → seu nome de usuário e um e-mail **pessoal seu** (não o da root)
-    → adicione ao grupo `platform-admins`.
-13. **Permission sets** → **Create permission set**:
-    - **Predefined** → `AdministratorAccess` → nome `BootstrapAdmin` → **Session duration: 1 hour**.
-    - Crie outro: **Predefined** → `ReadOnlyAccess` → nome `ReadOnly` → 8 hours.
-14. **AWS accounts** → marque a conta de gerenciamento → **Assign users or groups** →
-    grupo `platform-admins` → permission sets `BootstrapAdmin` e `ReadOnly` → **Submit**.
-15. **Dashboard** → copie o **AWS access portal URL** (`https://d-xxxxxxxxxx.awsapps.com/start`).
+9. Abra <https://sa-east-1.console.aws.amazon.com/singlesignon/home?region=sa-east-1>
+   (confira **América do Sul (São Paulo)** no seletor de região do topo) → **Habilitar** (*Enable*),
+   como instância de organização.
+10. **Configurações** (*Settings*) → aba **Autenticação** (*Authentication*) → **Autenticação
+    multifator** (*Multi-factor authentication*) → **Configurar** (*Configure*):
+    - Solicitar MFA: **Sempre que fizerem login** (*Every time they sign in*)
+    - Métodos: **Chaves de segurança e autenticadores integrados** (*Security keys and built-in
+      authenticators*) + **Aplicativos autenticadores** (*Authenticator apps*)
+    - Usuário sem MFA registrado: **Exigir que registrem um dispositivo MFA no login**
+      (*Require them to register an MFA device at sign in*)
+11. **Grupos** (*Groups*) → **Criar grupo** (*Create group*) → `platform-admins`.
+12. **Usuários** (*Users*) → **Adicionar usuário** (*Add user*) → seu nome de usuário e um e-mail
+    **pessoal seu** (não o da raiz) → adicione ao grupo `platform-admins`.
+13. **Conjuntos de permissões** (*Permission sets*) → **Criar conjunto de permissões**
+    (*Create permission set*):
+    - **Conjunto de permissões predefinido** (*Predefined*) → `AdministratorAccess` → nome
+      `BootstrapAdmin` → **Duração da sessão** (*Session duration*): **1 hora**.
+    - Crie outro: predefinido → `ReadOnlyAccess` → nome `ReadOnly` → 8 horas.
+14. **Contas da AWS** (*AWS accounts*) → marque a conta de gerenciamento → **Atribuir usuários ou
+    grupos** (*Assign users or groups*) → grupo `platform-admins` → conjuntos `BootstrapAdmin` e
+    `ReadOnly` → **Enviar** (*Submit*).
+15. **Painel** (*Dashboard*) → copie a **URL do portal de acesso da AWS** (*AWS access portal URL*),
+    no formato `https://d-xxxxxxxxxx.awsapps.com/start`.
 16. Abra o e-mail de convite, defina a senha e registre o MFA.
-17. **Saia da conta root.** A partir daqui, entre sempre pelo portal SSO.
+17. **Saia da conta raiz.** A partir daqui, entre sempre pelo portal SSO.
 
 > Por que `BootstrapAdmin` com 1 hora? É o "break-glass" desta conta de estudo. No modelo da
 > PayNorte (ver `infra/aws/terraform/identity-center.tf`) ninguém tem admin permanente em produção.
