@@ -5,7 +5,10 @@
 #  - GuardDuty + Security Hub + Access Analyzer -> detecção e postura
 #  - Alarmes CIS (uso de root, criação de access key, mudança de IAM) -> resposta a incidente
 
+data "aws_organizations_organization" "this" {}
+
 locals {
+  org_id       = data.aws_organizations_organization.this.id
   account_id   = data.aws_caller_identity.current.account_id
   audit_bucket = "paynorte-audit-logs-${local.account_id}"
 }
@@ -143,9 +146,12 @@ data "aws_iam_policy_document" "audit_bucket" {
     }
   }
   statement {
-    sid       = "ServicesWrite"
-    actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.audit[0].arn}/AWSLogs/${local.account_id}/*"]
+    sid     = "ServicesWrite"
+    actions = ["s3:PutObject"]
+    resources = [
+      "${aws_s3_bucket.audit[0].arn}/AWSLogs/${local.account_id}/*",
+      "${aws_s3_bucket.audit[0].arn}/AWSLogs/${local.org_id}/*", # trilha da organização
+    ]
     principals {
       type        = "Service"
       identifiers = ["cloudtrail.amazonaws.com", "config.amazonaws.com"]
@@ -207,6 +213,7 @@ resource "aws_cloudtrail" "main" {
   name                          = "paynorte-trail"
   s3_bucket_name                = aws_s3_bucket.audit[0].id
   is_multi_region_trail         = true
+  is_organization_trail         = true # registra as ações de TODAS as contas da organização
   include_global_service_events = true
   enable_log_file_validation    = true # prova de que o log não foi adulterado
   kms_key_id                    = aws_kms_key.security[0].arn
@@ -366,7 +373,7 @@ locals {
   config_rules = {
     "root-account-mfa-enabled"  = { id = "ROOT_ACCOUNT_MFA_ENABLED", params = null }
     "iam-root-access-key-check" = { id = "IAM_ROOT_ACCESS_KEY_CHECK", params = null }
-    "access-keys-rotated"       = { id = "ACCESS_KEYS_ROTATED", params = { maxAccessKeyAge = "90" } }
+    "access-keys-rotated"       = { id = "ACCESS_KEYS_ROTATED", params = jsonencode({ maxAccessKeyAge = "90" }) }
     "iam-user-no-policies"      = { id = "IAM_USER_NO_POLICIES_CHECK", params = null }
     "iam-no-admin-policies"     = { id = "IAM_POLICY_NO_STATEMENTS_WITH_ADMIN_ACCESS", params = null }
     "cloudtrail-enabled"        = { id = "CLOUD_TRAIL_ENABLED", params = null }
@@ -381,7 +388,7 @@ locals {
 resource "aws_config_config_rule" "managed" {
   for_each         = var.enable_audit_baseline ? local.config_rules : {}
   name             = "paynorte-${each.key}"
-  input_parameters = each.value.params == null ? null : jsonencode(each.value.params)
+  input_parameters = each.value.params
   source {
     owner             = "AWS"
     source_identifier = each.value.id
