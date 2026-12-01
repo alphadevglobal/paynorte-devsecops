@@ -19,7 +19,9 @@ reproduzível fora da AWS.
 | `k8s/policies/kyverno` | `ValidatingPolicy` (CEL): não-root, rootfs RO, limits, probes, registries confiáveis, sem `:latest` | 3 |
 | `k8s/argocd` | AppProject + Application GitOps (selfHeal) | 2 |
 | `k8s/aws-reference` | External Secrets (Secrets Manager) e Ingress ALB com WAF | 2, 5 |
-| `infra/aws/terraform` | IAM Identity Center, SCPs, OIDC do GitHub, ECR, CloudTrail WORM, Config, GuardDuty, Security Hub, **WAF da API Pix**, alarmes | 1, 5, 6 |
+| `infra/aws/terraform/org` | Conta de gerenciamento: OU Workloads e SCP `paynorte-guardrails` (residência de dados em sa-east-1, sem root, sem credencial longa) | 1, 6 |
+| `infra/aws/terraform/audit` | Conta de gerenciamento: CloudTrail **da organização** (WORM), Config + regras, GuardDuty, Security Hub (FSBP + CIS), alarmes CIS, orçamento | 6 |
+| `infra/aws/terraform` | Conta de workload: ECR (tag imutável, scan, KMS), role OIDC do GitHub, **WAF da API Pix**, permission sets | 1, 2, 5 |
 | `docs/` | Guia IAM passo a passo, evidências de auditoria, runbook de incidente, roteiro da demo, arquitetura | 1, 5, 6 |
 | `presentation/` | Apresentação (40 min) e planilha do plano de 90 dias | — |
 
@@ -46,7 +48,9 @@ API: `make port-forward` e depois `curl localhost:8080/api/v1/pix/keys/123456789
 - **Pipeline falhando com vulnerabilidade:** o [PR #1](https://github.com/alphadevglobal/paynorte-devsecops/pull/1)
   adiciona `log4j-core 2.14.1` e é bloqueado no job **4 · SCA** (CVE-2021-44228, CRITICAL); o job da imagem nem roda.
 - **Pipeline verde na `main`:** imagem não-root, 0 CVE crítica corrigível, SBOM atestado e assinatura keyless
-  publicados em `ghcr.io/alphadevglobal/pix-api`.
+  publicados em `ghcr.io/alphadevglobal/pix-api` e no **Amazon ECR em sa-east-1** (via OIDC, sem chave de acesso).
+- **Ambiente AWS aplicado:** guardrails da organização, trilha da organização imutável, Config, GuardDuty e
+  Security Hub ativos; SCP testada na prática (recurso regional permitido em sa-east-1 e negado em outras regiões).
 - **Verificar a assinatura** (qualquer pessoa, sem chave):
 
 ```bash
