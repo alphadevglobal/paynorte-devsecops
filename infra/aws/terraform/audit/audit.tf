@@ -333,13 +333,13 @@ resource "aws_securityhub_account" "main" {
 resource "aws_securityhub_standards_subscription" "fsbp" {
   count         = var.enable_audit_baseline ? 1 : 0
   standards_arn = "arn:${data.aws_partition.current.partition}:securityhub:${var.region}::standards/aws-foundational-security-best-practices/v/1.0.0"
-  depends_on    = [aws_securityhub_account.main]
+  depends_on    = [aws_securityhub_account.main, aws_config_configuration_recorder_status.main] # padrões exigem o Config gravando
 }
 
 resource "aws_securityhub_standards_subscription" "cis" {
   count         = var.enable_audit_baseline ? 1 : 0
   standards_arn = "arn:${data.aws_partition.current.partition}:securityhub:${var.region}::standards/cis-aws-foundations-benchmark/v/3.0.0"
-  depends_on    = [aws_securityhub_account.main]
+  depends_on    = [aws_securityhub_account.main, aws_config_configuration_recorder_status.main] # padrões exigem o Config gravando
 }
 
 resource "aws_accessanalyzer_analyzer" "account" {
