@@ -1,5 +1,7 @@
 # PayNorte · DevSecOps — Case Técnico
 
+[![ci-devsecops](https://github.com/alphadevglobal/paynorte-devsecops/actions/workflows/ci-devsecops.yml/badge.svg?branch=main)](https://github.com/alphadevglobal/paynorte-devsecops/actions/workflows/ci-devsecops.yml)
+
 Plano de 90 dias para deixar a PayNorte (instituição de pagamento fictícia) pronta para a
 auditoria regulatória **sem parar as entregas**, com demonstração prática do que é
 reproduzível fora da AWS.
@@ -38,6 +40,18 @@ make demo-vuln      # gate barrando Log4Shell (CVE-2021-44228)
 ```
 
 API: `make port-forward` e depois `curl localhost:8080/api/v1/pix/keys/12345678909`.
+
+## Evidências no GitHub
+
+- **Pipeline falhando com vulnerabilidade:** o [PR #1](https://github.com/alphadevglobal/paynorte-devsecops/pull/1)
+  adiciona `log4j-core 2.14.1` e é bloqueado no job **4 · SCA** (CVE-2021-44228, CRITICAL); o job da imagem nem roda.
+- **Pipeline verde na `main`:** imagem não-root, 0 CVE crítica corrigível, SBOM atestado e assinatura keyless
+  publicados em `ghcr.io/alphadevglobal/pix-api`.
+- **Verificar a assinatura** (qualquer pessoa, sem chave):
+
+```bash
+cosign verify ghcr.io/alphadevglobal/pix-api:sha-<commit> --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github.com/alphadevglobal/paynorte-devsecops/'
+```
 
 ## Decisões principais
 

@@ -1,8 +1,9 @@
 # Roteiro da demonstração (15 min)
 
 **Antes de entrar na sala (T-30 min):** `make docker-up && make up && make verify` — tudo verde.
-Abra em abas: o PR `demo/log4shell` no GitHub (check vermelho), a última execução verde da
-`main`, e dois terminais na raiz do repositório. Plano B para cada bloco: `make demo-vuln`
+Abra em abas: o [PR #1 `demo/log4shell`](https://github.com/alphadevglobal/paynorte-devsecops/pull/1)
+(check vermelho), a [última execução verde da `main`](https://github.com/alphadevglobal/paynorte-devsecops/actions/workflows/ci-devsecops.yml?query=branch%3Amain),
+e dois terminais na raiz do repositório. Plano B para cada bloco: `make demo-vuln`
 (offline) e os slides 8–10 da apresentação.
 
 ## 0:00–1:00 · Contexto
