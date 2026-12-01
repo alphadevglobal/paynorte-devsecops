@@ -50,18 +50,6 @@ variable "waf_alb_arn" {
   default     = ""
 }
 
-variable "enable_org_guardrails" {
-  description = "SCPs (exige AWS Organizations e conta de gerenciamento)"
-  type        = bool
-  default     = false
-}
-
-variable "workloads_ou_id" {
-  description = "OU onde ficam as contas dev/hml/prod (alvo das SCPs)"
-  type        = string
-  default     = ""
-}
-
 variable "enable_identity_center" {
   description = "Permission sets do IAM Identity Center (exige instância de organização)"
   type        = bool
