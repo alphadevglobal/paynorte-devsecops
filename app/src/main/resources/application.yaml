@@ -1,0 +1,56 @@
+spring:
+  application:
+    name: pix-api
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+  security:
+    user:
+      # Credencial do Actuator vem do Secret do Kubernetes (env). Nunca versionada.
+      # Se não for informada, o Spring gera uma senha aleatória a cada subida.
+      name: ${ACTUATOR_USER:actuator}
+      password: ${ACTUATOR_PASSWORD:}
+      roles: ACTUATOR
+
+server:
+  port: 8080
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+  tomcat:
+    max-http-form-post-size: 16KB
+  max-http-request-header-size: 16KB
+
+management:
+  server:
+    # Porta separada: não é publicada no Service nem no Ingress.
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,sbom
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      show-components: never
+  info:
+    java:
+      enabled: true
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:ecs}
+
+pix:
+  anti-enumeration:
+    capacity: 20
+    refill-per-minute: 20
+    hit-cost: 1
+    miss-cost: 3

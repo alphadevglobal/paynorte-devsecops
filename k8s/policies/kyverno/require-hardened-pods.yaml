@@ -1,0 +1,51 @@
+# Complementa o Pod Security Admission "restricted": além de não-root, exige rootfs
+# somente leitura e drop de todas as capabilities. Vale para namespaces com
+# security.paynorte.io/enforce=true. Autogen aplica a mesma regra a Deployments etc.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: paynorte-require-hardened-pods
+  annotations:
+    policies.kyverno.io/title: Pods endurecidos
+    policies.kyverno.io/category: PayNorte Baseline
+    policies.kyverno.io/severity: high
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchLabels:
+        security.paynorte.io/enforce: "true"
+  autogen:
+    podControllers:
+      controllers: ["deployments", "statefulsets", "daemonsets", "jobs", "cronjobs"]
+  variables:
+    - name: containers
+      expression: "object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])"
+    - name: podRunAsNonRoot
+      expression: "has(object.spec.securityContext) && has(object.spec.securityContext.runAsNonRoot) && object.spec.securityContext.runAsNonRoot == true"
+  validations:
+    - expression: >-
+        variables.containers.all(c,
+          has(c.securityContext) &&
+          has(c.securityContext.runAsNonRoot) ? c.securityContext.runAsNonRoot == true : variables.podRunAsNonRoot)
+      message: "Container precisa rodar sem root (runAsNonRoot=true no pod ou no container)."
+    - expression: >-
+        variables.containers.all(c, !has(c.securityContext) || !has(c.securityContext.runAsUser) || c.securityContext.runAsUser != 0)
+      message: "runAsUser=0 (root) é proibido."
+    - expression: >-
+        variables.containers.all(c,
+          has(c.securityContext) &&
+          has(c.securityContext.allowPrivilegeEscalation) && c.securityContext.allowPrivilegeEscalation == false &&
+          has(c.securityContext.readOnlyRootFilesystem) && c.securityContext.readOnlyRootFilesystem == true &&
+          (!has(c.securityContext.privileged) || c.securityContext.privileged == false))
+      message: "Exige allowPrivilegeEscalation=false, readOnlyRootFilesystem=true e privileged=false."
+    - expression: >-
+        variables.containers.all(c,
+          has(c.securityContext) && has(c.securityContext.capabilities) &&
+          has(c.securityContext.capabilities.drop) && c.securityContext.capabilities.drop.exists(d, d == 'ALL'))
+      message: "Todas as capabilities Linux devem ser removidas (capabilities.drop: [ALL])."

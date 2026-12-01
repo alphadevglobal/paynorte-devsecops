@@ -1,0 +1,58 @@
+# 1) Nega tudo por padrão no namespace (entrada e saída).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+# 2) Libera apenas DNS de saída (CoreDNS no kube-system).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# 3) Entrada na pix-api:
+#    - porta 8080 só de namespaces autorizados (ingress controller / consumidores internos)
+#    - porta 8081 (Actuator) só do namespace de monitoramento
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pix-api-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pix-api
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              network.paynorte.io/pix-api-access: "true"
+      ports:
+        - protocol: TCP
+          port: 8080
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 8081

@@ -1,0 +1,15 @@
+# Pod "ruim" usado na demo: roda como root, imagem :latest, sem limits.
+# Deve ser RECUSADO pelo Pod Security Admission e pelo Kyverno no namespace pix.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-root-pod
+  namespace: pix
+spec:
+  containers:
+    - name: shell
+      image: busybox:latest
+      command: ["sleep", "3600"]
+      securityContext:
+        runAsUser: 0
+        privileged: true

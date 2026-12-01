@@ -1,0 +1,13 @@
+# Publica só a porta de negócio. A porta 8081 (Actuator) não é exposta.
+apiVersion: v1
+kind: Service
+metadata:
+  name: pix-api
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: pix-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

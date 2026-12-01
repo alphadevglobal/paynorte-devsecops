@@ -1,0 +1,7 @@
+# Mudanças em pipeline, políticas e infraestrutura exigem revisão do time de segurança.
+# (substitua pelos times reais da organização)
+*                       @alphadevglobal
+/.github/               @alphadevglobal
+/k8s/policies/          @alphadevglobal
+/infra/                 @alphadevglobal
+/app/Dockerfile         @alphadevglobal

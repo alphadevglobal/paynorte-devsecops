@@ -1,0 +1,38 @@
+# Supply chain: só imagens com versão explícita e de registries confiáveis
+# (ECR da PayNorte, GHCR do projeto e a imagem local da demo). Bloqueia :latest.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: paynorte-restrict-images
+  annotations:
+    policies.kyverno.io/title: Registries confiáveis e tag explícita
+    policies.kyverno.io/category: PayNorte Supply Chain
+    policies.kyverno.io/severity: high
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchLabels:
+        security.paynorte.io/enforce: "true"
+  autogen:
+    podControllers:
+      controllers: ["deployments", "statefulsets", "daemonsets", "jobs", "cronjobs"]
+  variables:
+    - name: images
+      expression: >-
+        object.spec.containers.map(c, c.image) +
+        (has(object.spec.initContainers) ? object.spec.initContainers.map(c, c.image) : [])
+  validations:
+    - expression: >-
+        variables.images.all(i, (i.contains('@sha256:') || i.matches(':[A-Za-z0-9._-]+$')) && !i.endsWith(':latest'))
+      message: "Use uma tag de versão ou digest. ':latest' e imagem sem tag são proibidos."
+    - expression: >-
+        variables.images.all(i,
+          i.matches('^[0-9]{12}\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com/') ||
+          i.startsWith('ghcr.io/') || i.startsWith('pix-api:'))
+      message: "Registry não autorizado. Use o ECR da PayNorte (ou ghcr.io do projeto)."

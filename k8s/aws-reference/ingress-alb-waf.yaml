@@ -1,0 +1,33 @@
+# Exposição pública da API Pix no EKS (AWS Load Balancer Controller).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pix-api
+  namespace: pix
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:sa-east-1:111111111111:certificate/REPLACE
+    # Web ACL criada em infra/aws/terraform/waf.tf
+    alb.ingress.kubernetes.io/wafv2-acl-arn: arn:aws:wafv2:sa-east-1:111111111111:regional/webacl/paynorte-pix-api/REPLACE
+    alb.ingress.kubernetes.io/load-balancer-attributes: >-
+      routing.http.drop_invalid_header_fields.enabled=true,
+      access_logs.s3.enabled=true,access_logs.s3.bucket=paynorte-alb-logs,access_logs.s3.prefix=pix-api
+    # Só a porta de negócio; o Actuator (8081) nunca é publicado
+    alb.ingress.kubernetes.io/healthcheck-port: "8081"
+    alb.ingress.kubernetes.io/healthcheck-path: /actuator/health/readiness
+spec:
+  ingressClassName: alb
+  rules:
+    - host: api-pix.paynorte.example
+      http:
+        paths:
+          - path: /api/v1/pix
+            pathType: Prefix
+            backend:
+              service:
+                name: pix-api
+                port:
+                  name: http

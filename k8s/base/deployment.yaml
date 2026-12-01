@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pix-api
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0   # deploy sem indisponibilidade
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pix-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pix-api
+        app.kubernetes.io/part-of: paynorte-pix
+    spec:
+      serviceAccountName: pix-api
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: pix-api
+      containers:
+        - name: pix-api
+          image: pix-api
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 8081
+          env:
+            - name: ACTUATOR_USER
+              valueFrom:
+                secretKeyRef:
+                  name: pix-api-actuator   # criado fora do Git (scripts/create-local-secret.sh / External Secrets na AWS)
+                  key: username
+            - name: ACTUATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pix-api-actuator
+                  key: password
+          resources:
+            # memória request == limit: QoS previsível para a JVM; a JVM usa 70% disso como heap
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+          startupProbe:          # dá até 90s para a JVM subir sem o liveness matar o pod
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 3
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: management
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          lifecycle:
+            preStop:             # tempo para o Service tirar o pod da rotação antes do shutdown
+              sleep:
+                seconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp              # único diretório gravável (rootfs é somente leitura)
+          emptyDir:
+            sizeLimit: 64Mi

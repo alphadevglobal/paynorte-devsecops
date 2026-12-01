@@ -1,0 +1,32 @@
+# Sem limit de memória a JVM não tem referência (OOMKilled) e um pod pode derrubar o nó.
+# Sem probes o Kubernetes manda tráfego para pod que ainda não subiu.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: paynorte-require-resources-and-probes
+  annotations:
+    policies.kyverno.io/title: Requests, limits e probes obrigatórios
+    policies.kyverno.io/category: PayNorte Baseline
+    policies.kyverno.io/severity: medium
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchLabels:
+        security.paynorte.io/enforce: "true"
+  autogen:
+    podControllers:
+      controllers: ["deployments", "statefulsets", "daemonsets"]
+  validations:
+    - expression: >-
+        object.spec.containers.all(c,
+          has(c.resources) && has(c.resources.requests) && has(c.resources.limits) &&
+          'cpu' in c.resources.requests && 'memory' in c.resources.requests && 'memory' in c.resources.limits)
+      message: "Todo container precisa de requests de CPU/memória e limit de memória."
+    - expression: "object.spec.containers.all(c, has(c.livenessProbe) && has(c.readinessProbe))"
+      message: "Containers de serviço precisam de livenessProbe e readinessProbe."

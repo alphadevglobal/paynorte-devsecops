@@ -1,0 +1,17 @@
+# Overlay para o cluster kind local. Imagem construída localmente e carregada com `kind load`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: pix-api
+    newName: pix-api
+    newTag: "1.0.0"
+patches:
+  - target:
+      kind: Deployment
+      name: pix-api
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1

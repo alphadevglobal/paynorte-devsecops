@@ -1,0 +1,21 @@
+# Pod que PASSA no Pod Security Admission (não-root, sem privilégio), mas viola as
+# regras PayNorte: imagem :latest de registry público, sem limits, sem probes e
+# rootfs gravável. Deve ser RECUSADO pelo Kyverno -> mostra a segunda camada.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sneaky-pod
+  namespace: pix
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: nginx:latest
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]

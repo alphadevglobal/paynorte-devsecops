@@ -1,0 +1,10 @@
+# Usado pelo Kyverno CLI no pipeline: informa os rótulos do namespace "pix",
+# já que o CLI avalia offline (sem cluster).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Values
+metadata:
+  name: values
+namespaceSelector:
+  - name: pix
+    labels:
+      security.paynorte.io/enforce: "true"

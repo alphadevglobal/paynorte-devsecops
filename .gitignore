@@ -1,0 +1,39 @@
+# Build
+app/target/
+*.class
+
+# IDE / SO
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Segredos e estado local - nunca versionar
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+kubeconfig*
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
+# Relatórios gerados
+*.sarif
+sbom-*.json
+
+# Arquivos temporários do Office
+~$*
+
+# Build da apresentação
+presentation/build/node_modules/
+presentation/build/package-lock.json
+
+# Ferramentas locais de geração dos slides
+presentation/build/build-deck.js

@@ -1,0 +1,323 @@
+# Pipeline DevSecOps da pix-api
+#
+# Gates que BLOQUEIAM (desde o dia 1):
+#   - segredo no código/histórico (gitleaks)
+#   - testes (inclui testes de segurança do Actuator e mascaramento de dados)
+#   - dependência com CVE CRÍTICA com correção disponível (Trivy SCA)
+#   - imagem com CVE CRÍTICA com correção disponível (Trivy image)
+#   - imagem configurada para rodar como root
+#   - Dockerfile/manifests/Terraform com misconfig HIGH/CRITICAL (Trivy config)
+#   - manifests que violam as políticas de admissão (Kyverno CLI)
+# Gates em modo RELATÓRIO (viram bloqueio depois da fase de saneamento - ver plano 90 dias):
+#   - SAST (Semgrep) e CVEs HIGH
+#
+# Todas as actions de terceiros estão fixadas por SHA (proteção de supply chain);
+# o Dependabot mantém os SHAs atualizados.
+
+name: ci-devsecops
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_VERSION: v0.77.0
+  GITLEAKS_VERSION: 8.30.1
+  KYVERNO_VERSION: v1.20.0
+
+jobs:
+  secrets:
+    name: "1 · Segredos (gitleaks)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Instalar gitleaks (com verificação de checksum)
+        run: |
+          set -euo pipefail
+          base=https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}
+          file=gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
+          curl -sSfLO "$base/$file"
+          curl -sSfL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $file\$" | sha256sum -c -
+          tar -xzf "$file" gitleaks && sudo mv gitleaks /usr/local/bin/
+
+      - name: Varredura de segredos (histórico completo)
+        run: gitleaks git . --redact --verbose --exit-code 1 --report-format sarif --report-path gitleaks.sarif
+
+      - name: Publicar relatório
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gitleaks-report
+          path: gitleaks.sarif
+          if-no-files-found: ignore
+
+  build-test:
+    name: "2 · Build e testes"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: mvn verify (testes + SBOM CycloneDX)
+        run: mvn -B -ntp verify
+
+      - name: Publicar resultados de teste e SBOM da aplicação
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-and-sbom
+          path: |
+            app/target/surefire-reports/
+            app/target/classes/META-INF/sbom/application.cdx.json
+          if-no-files-found: ignore
+
+  sast:
+    name: "3 · SAST (Semgrep) — relatório"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    container:
+      image: semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Modo relatório (sem --error) na fase 1: evita travar entregas por falso positivo
+      # enquanto o time calibra as regras. Vira gate bloqueante na fase 2 (dia 31-60).
+      - name: Semgrep (Java + OWASP Top 10)
+        run: semgrep scan --config p/java --config p/owasp-top-ten --metrics=off --sarif --output semgrep.sarif app/
+
+      - name: Enviar ao GitHub Code Scanning
+        if: always()
+        continue-on-error: true   # requer repositório público ou GitHub Advanced Security
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  sca:
+    name: "4 · SCA — dependências (Trivy)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Relatório HIGH/CRITICAL (não bloqueia)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: fs
+          scan-ref: app
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          format: table
+          exit-code: "0"
+
+      - name: GATE — falha com CVE CRÍTICA corrigível
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: fs
+          scan-ref: app
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+          skip-setup-trivy: true
+
+  iac-policy:
+    name: "5 · IaC e políticas (Trivy config + Kyverno)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: GATE — misconfig em Dockerfile, manifests e Terraform
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          skip-dirs: k8s/tests
+          trivyignores: .trivyignore
+          format: table
+          exit-code: "1"
+
+      - name: Instalar Kyverno CLI (com verificação de checksum)
+        run: |
+          set -euo pipefail
+          base=https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}
+          file=kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz
+          curl -sSfLO "$base/$file"
+          curl -sSfL "$base/checksums.txt" | grep " $file\$" | sha256sum -c -
+          tar -xzf "$file" kyverno && sudo mv kyverno /usr/local/bin/
+
+      - name: GATE — manifests passam nas políticas de admissão
+        run: |
+          kubectl kustomize k8s/overlays/local > rendered.yaml
+          kyverno apply k8s/policies/kyverno --resource rendered.yaml \
+            --values-file k8s/policies/kyverno-values.yaml --policy-report --detailed-results
+
+      - name: Prova negativa — pod root DEVE ser bloqueado
+        run: |
+          if kyverno apply k8s/policies/kyverno --resource k8s/tests/root-pod.yaml \
+               --values-file k8s/policies/kyverno-values.yaml; then
+            echo "::error::As políticas deveriam ter bloqueado k8s/tests/root-pod.yaml"; exit 1
+          fi
+          echo "OK: pod inseguro foi rejeitado pelas políticas"
+
+  image:
+    name: "6 · Imagem: build, scan, SBOM e assinatura"
+    needs: [secrets, build-test, sca, iac-policy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write      # push no GHCR
+      id-token: write      # cosign keyless + OIDC na AWS (sem chaves de acesso)
+    env:
+      LOCAL_IMAGE: pix-api:ci-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build da imagem
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: app
+          load: true
+          push: false
+          tags: ${{ env.LOCAL_IMAGE }}
+          build-args: |
+            VERSION=${{ github.sha }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: GATE — imagem não pode rodar como root
+        run: |
+          user=$(docker inspect -f '{{.Config.User}}' "$LOCAL_IMAGE")
+          echo "USER da imagem: '${user}'"
+          case "$user" in
+            ""|root|0|0:*|root:*) echo "::error::Imagem configurada para rodar como root"; exit 1 ;;
+          esac
+          echo "### Imagem roda como \`$user\` (não-root) ✅" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Relatório HIGH/CRITICAL da imagem (não bloqueia)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ env.LOCAL_IMAGE }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          format: table
+          exit-code: "0"
+
+      - name: GATE — falha com CVE CRÍTICA corrigível na imagem
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ env.LOCAL_IMAGE }}
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+          skip-setup-trivy: true
+
+      - name: SBOM da imagem (CycloneDX) — evidência de inventário
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ env.LOCAL_IMAGE }}
+          format: cyclonedx
+          output: sbom-image.cdx.json
+          skip-setup-trivy: true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-image
+          path: sbom-image.cdx.json
+
+      # ---------- Publicação (somente main) ----------
+      # Publica EXATAMENTE a imagem que foi escaneada (mesmo ID), por digest.
+      - name: Publicar no GHCR
+        id: push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          owner=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          image="ghcr.io/${owner}/pix-api"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker tag "$LOCAL_IMAGE" "${image}:sha-${GITHUB_SHA::12}"
+          docker push "${image}:sha-${GITHUB_SHA::12}"
+          digest=$(docker inspect --format='{{index .RepoDigests 0}}' "${image}:sha-${GITHUB_SHA::12}")
+          echo "ref=${digest}" >> "$GITHUB_OUTPUT"
+          echo "### Publicado: \`${digest}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: steps.push.outcome == 'success'
+
+      - name: Assinar imagem e anexar SBOM (cosign keyless / Sigstore)
+        if: steps.push.outcome == 'success'
+        run: |
+          cosign sign --yes "${{ steps.push.outputs.ref }}"
+          cosign attest --yes --type cyclonedx --predicate sbom-image.cdx.json "${{ steps.push.outputs.ref }}"
+          echo "Imagem assinada e com SBOM atestado ✅" >> "$GITHUB_STEP_SUMMARY"
+
+      # ---------- AWS ECR via OIDC (ativado quando a variável AWS_ROLE_ARN existir) ----------
+      # Nenhuma chave de acesso: o GitHub troca seu token OIDC por credencial temporária (1h)
+      # de uma role que só pode fazer push neste repositório ECR (infra/aws/terraform/github-oidc.tf).
+      - name: Credenciais AWS temporárias via OIDC
+        if: steps.push.outcome == 'success' && vars.AWS_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'sa-east-1' }}
+          role-session-name: gha-pix-api-${{ github.run_id }}
+
+      - name: Login no ECR
+        id: ecr
+        if: steps.push.outcome == 'success' && vars.AWS_ROLE_ARN != ''
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - name: Publicar no ECR (tag imutável)
+        if: steps.push.outcome == 'success' && vars.AWS_ROLE_ARN != ''
+        run: |
+          target="${{ steps.ecr.outputs.registry }}/paynorte/pix-api:sha-${GITHUB_SHA::12}"
+          docker tag "$LOCAL_IMAGE" "$target"
+          docker push "$target"
+          echo "### ECR: \`$target\`" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,17 @@
+# Namespaces de teste da NetworkPolicy:
+#  - pix-clients: rotulado como consumidor autorizado -> acessa a pix-api
+#  - intruder:    sem rótulo -> bloqueado pela default-deny
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pix-clients
+  labels:
+    network.paynorte.io/pix-api-access: "true"
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: intruder
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

@@ -1,0 +1,22 @@
+# AppProject restringe o que o ArgoCD pode fazer em nome deste time:
+# só este repositório, só o namespace pix, nenhum recurso de cluster além do Namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: paynorte-pix
+  namespace: argocd
+spec:
+  description: Time Pix - PayNorte
+  sourceRepos:
+    - https://github.com/alphadevglobal/paynorte-devsecops.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: pix
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: rbac.authorization.k8s.io
+      kind: "*"

@@ -1,0 +1,6 @@
+# Exceções de vulnerabilidade/misconfig (processo de risk acceptance).
+# Toda linha precisa de: ID, justificativa, dono e data de expiração.
+# Revisado no comitê semanal de vulnerabilidades. Exceção vencida = gate volta a falhar.
+#
+# Formato:
+# CVE-AAAA-NNNNN   # motivo | dono: @time | expira: AAAA-MM-DD

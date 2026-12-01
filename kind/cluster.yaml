@@ -1,0 +1,7 @@
+# Cluster local de demonstração (kind). Um nó só para caber em máquina de 8 GB.
+# O kindnet (CNI padrão do kind) implementa NetworkPolicy.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: paynorte
+nodes:
+  - role: control-plane

@@ -1,0 +1,22 @@
+# GitOps: o cluster puxa o estado desejado do Git. Ninguém faz kubectl apply em produção.
+# Mudança em produção = PR aprovado (trilha de auditoria no Git + no ArgoCD).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pix-api-local
+  namespace: argocd
+spec:
+  project: paynorte-pix
+  source:
+    repoURL: https://github.com/alphadevglobal/paynorte-devsecops.git
+    targetRevision: main
+    path: k8s/overlays/local
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: pix
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true      # desfaz alteração manual feita direto no cluster (drift)
+    syncOptions:
+      - ServerSideApply=true

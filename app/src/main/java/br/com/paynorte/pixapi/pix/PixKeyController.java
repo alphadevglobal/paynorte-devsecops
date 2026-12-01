@@ -1,0 +1,103 @@
+package br.com.paynorte.pixapi.pix;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/pix/keys")
+public class PixKeyController {
+
+    /** Log de auditoria separado: vai para o SIEM com retenção própria. Sem PII. */
+    private static final Logger AUDIT = LoggerFactory.getLogger("AUDIT");
+    private static final Pattern CLIENT_ID = Pattern.compile("^[A-Za-z0-9_-]{1,64}$");
+
+    public record PixKeyResponse(String keyType, String key, String ownerName, String document,
+                                 String ispb, String bank) {}
+
+    private final PixKeyDirectory directory;
+    private final LookupRateLimiter limiter;
+
+    public PixKeyController(PixKeyDirectory directory, LookupRateLimiter limiter) {
+        this.directory = directory;
+        this.limiter = limiter;
+    }
+
+    @GetMapping("/{key}")
+    public ResponseEntity<?> lookup(@PathVariable String key,
+                                    @RequestHeader(value = "X-Client-Id", required = false) String clientHeader,
+                                    HttpServletRequest request) {
+        // Em produção o cliente vem do certificado mTLS / token OAuth2, não de um header livre.
+        String clientId = clientHeader != null && CLIENT_ID.matcher(clientHeader).matches()
+                ? clientHeader : "ip-" + request.getRemoteAddr();
+
+        long wait = limiter.secondsUntilAllowed(clientId);
+        if (wait > 0) {
+            audit(clientId, "n/a", key, "RATE_LIMITED");
+            ProblemDetail pd = problem(HttpStatus.TOO_MANY_REQUESTS,
+                    "Limite de consultas excedido para este cliente.", request);
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header("Retry-After", String.valueOf(wait)).body(pd);
+        }
+
+        Optional<PixKeyType> type = PixKeyType.detect(key);
+        if (type.isEmpty()) {
+            limiter.charge(clientId, false);
+            audit(clientId, "INVALID", key, "INVALID_FORMAT");
+            return ResponseEntity.badRequest()
+                    .body(problem(HttpStatus.BAD_REQUEST, "Formato de chave Pix inválido.", request));
+        }
+
+        Optional<PixKeyDirectory.Entry> entry = directory.find(key);
+        limiter.charge(clientId, entry.isPresent());
+        audit(clientId, type.get().name(), key, entry.isPresent() ? "FOUND" : "NOT_FOUND");
+
+        return entry
+                .<ResponseEntity<?>>map(e -> ResponseEntity.ok(new PixKeyResponse(
+                        type.get().name(), Masking.key(type.get(), key), Masking.name(e.ownerName()),
+                        Masking.document(e.document()), e.ispb(), e.bank())))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(problem(HttpStatus.NOT_FOUND, "Chave Pix não encontrada.", request)));
+    }
+
+    private static ProblemDetail problem(HttpStatus status, String detail, HttpServletRequest req) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, detail);
+        // Não ecoa a chave consultada (evita refletir entrada do usuário / PII na resposta).
+        pd.setInstance(URI.create("/api/v1/pix/keys"));
+        return pd;
+    }
+
+    private static void audit(String clientId, String keyType, String key, String outcome) {
+        AUDIT.atInfo()
+                .addKeyValue("event", "pix.key.lookup")
+                .addKeyValue("client_id", clientId)
+                .addKeyValue("key_type", keyType)
+                .addKeyValue("key_hash", sha256Prefix(key))
+                .addKeyValue("outcome", outcome)
+                .log("pix key lookup");
+    }
+
+    private static String sha256Prefix(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest).substring(0, 16);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}
