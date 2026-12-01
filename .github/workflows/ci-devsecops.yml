@@ -299,10 +299,13 @@ jobs:
           image="ghcr.io/${owner}/pix-api"
           echo "$GH_TOKEN" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
           docker tag "$LOCAL_IMAGE" "${image}:sha-${GITHUB_SHA::12}"
-          docker push "${image}:sha-${GITHUB_SHA::12}"
-          digest=$(docker inspect --format='{{index .RepoDigests 0}}' "${image}:sha-${GITHUB_SHA::12}")
-          echo "ref=${digest}" >> "$GITHUB_OUTPUT"
-          echo "### Publicado: \`${digest}\`" >> "$GITHUB_STEP_SUMMARY"
+          push_out=$(docker push "${image}:sha-${GITHUB_SHA::12}")
+          echo "$push_out"
+          # Digest informado pelo registry no push: é exatamente o artefato publicado.
+          digest=$(echo "$push_out" | grep -oE 'digest: sha256:[a-f0-9]{64}' | tail -1 | cut -d' ' -f2)
+          [ -n "$digest" ] || { echo "::error::Digest não encontrado na saída do push"; exit 1; }
+          echo "ref=${image}@${digest}" >> "$GITHUB_OUTPUT"
+          echo "### Publicado: \`${image}@${digest}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         if: steps.push.outcome == 'success'
