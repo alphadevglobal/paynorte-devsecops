@@ -4,6 +4,9 @@
 # Copie para terraform.tfvars (não versionado) e ajuste.
 github_owner = "SEU_USUARIO_GITHUB"
 github_repo  = "paynorte-devsecops"
+# IDs numéricos para o sub imutável do OIDC (gh api repos/<dono>/<repo> --jq '{id, owner: .owner.id}')
+github_owner_id = ""
+github_repo_id  = ""
 
 # Saída security_alerts_topic_arn do módulo audit/ (opcional)
 security_alerts_topic_arn = ""

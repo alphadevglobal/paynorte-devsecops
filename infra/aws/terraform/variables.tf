@@ -50,3 +50,15 @@ variable "logs_kms_key_arn" {
   type        = string
   default     = ""
 }
+
+variable "github_owner_id" {
+  description = "ID numérico do dono no GitHub, para o sub imutável do OIDC (vazio = formato por nome)"
+  type        = string
+  default     = ""
+}
+
+variable "github_repo_id" {
+  description = "ID numérico do repositório no GitHub, para o sub imutável do OIDC (vazio = formato por nome)"
+  type        = string
+  default     = ""
+}
