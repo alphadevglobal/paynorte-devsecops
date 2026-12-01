@@ -56,6 +56,16 @@ data "aws_iam_policy_document" "security_kms" {
       ]
     }
   }
+  # O AWS Config entrega ao S3 usando a sua service-linked role; ela precisa da chave.
+  statement {
+    sid       = "ConfigServiceLinkedRoleUseKey"
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey*", "kms:DescribeKey"]
+    resources = ["*"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${data.aws_partition.current.partition}:iam::${local.account_id}:role/aws-service-role/config.amazonaws.com/AWSServiceRoleForConfig"]
+    }
+  }
 }
 
 resource "aws_kms_key" "security" {
@@ -142,7 +152,7 @@ data "aws_iam_policy_document" "audit_bucket" {
     resources = [aws_s3_bucket.audit[0].arn]
     principals {
       type        = "Service"
-      identifiers = ["cloudtrail.amazonaws.com", "config.amazonaws.com"]
+      identifiers = ["cloudtrail.amazonaws.com"]
     }
   }
   statement {
@@ -154,7 +164,7 @@ data "aws_iam_policy_document" "audit_bucket" {
     ]
     principals {
       type        = "Service"
-      identifiers = ["cloudtrail.amazonaws.com", "config.amazonaws.com"]
+      identifiers = ["cloudtrail.amazonaws.com"]
     }
     condition {
       test     = "StringEquals"
@@ -357,9 +367,9 @@ resource "aws_config_configuration_recorder" "main" {
 resource "aws_config_delivery_channel" "main" {
   count          = var.enable_audit_baseline ? 1 : 0
   name           = "paynorte"
-  s3_bucket_name = aws_s3_bucket.audit[0].id
+  s3_bucket_name = aws_s3_bucket.config[0].id
   s3_kms_key_arn = aws_kms_key.security[0].arn
-  depends_on     = [aws_config_configuration_recorder.main, aws_s3_bucket_policy.audit]
+  depends_on     = [aws_config_configuration_recorder.main, aws_s3_bucket_policy.config]
 }
 
 resource "aws_config_configuration_recorder_status" "main" {
