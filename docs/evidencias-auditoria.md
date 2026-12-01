@@ -15,7 +15,7 @@ abaixo deve ser validado com Compliance (premissa).
 |---|---|---|---|
 | Acesso humano só via SSO com MFA | Configuração do Identity Center; relatório de usuários/atribuições | IAM Identity Center, export mensal no bucket WORM | — |
 | Nenhum usuário IAM com chave de longa duração | Regras Config `access-keys-rotated`, `iam-user-no-policies`, `iam-root-access-key-check` = COMPLIANT; IAM Credential Report | AWS Config (histórico), Security Hub | Pipeline usa OIDC (`ci-devsecops.yml`) — nenhum segredo AWS no GitHub |
-| Menor privilégio e segregação dev/hml/prod | Permission sets versionados; SCPs | `infra/aws/terraform/identity-center.tf`, `scp.tf` (histórico no Git) | — |
+| Menor privilégio e segregação dev/hml/prod | Permission sets versionados; SCPs | `infra/aws/terraform/identity-center.tf`, `infra/aws/terraform/org/` (histórico no Git) | — |
 | Acesso a produção temporário e aprovado | Ticket de aprovação + evento `CreateAccountAssignment`/`AssumeRoleWithSAML` com duração de 1h | CloudTrail + ferramenta de aprovação | — |
 | Mudança em produção só por pipeline | PR aprovado + execução do pipeline + sync do ArgoCD | GitHub (PR, checks), ArgoCD (histórico) | `k8s/argocd/application.yaml` (selfHeal desfaz alteração manual) |
 | Actuator protegido | Teste automatizado `sensitiveActuatorEndpointsRequireAuthentication` em todo build | Relatório de teste (artefato do pipeline) | `PixApiSecurityTests` |

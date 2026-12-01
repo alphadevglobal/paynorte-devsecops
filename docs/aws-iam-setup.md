@@ -12,6 +12,17 @@ no console; o resto é Terraform, executado com o perfil SSO já configurado.
 > A tradução da AWS pode variar um pouco; na dúvida, use o **link direto** de cada passo.
 > Para trocar o idioma: <https://console.aws.amazon.com/settings/home> → **Idioma** (*Language*).
 
+> **Conta criada pela nova experiência da AWS (2026)?** Se ao entrar você vê o
+> **AWS Settings** (`settings.aws.com`) com "Projetos", o login é por **AWS Builder ID** e a
+> AWS já criou uma organização com uma conta de gerenciamento, uma conta de workload e uma
+> conta **Identity Delegated Admin**. Depois de **ativar os recursos avançados**:
+> - a Parte B já está feita (organização existe; crie contas novas pelo Organizations);
+> - o Identity Center já está habilitado e é administrado pela conta Identity Delegated Admin;
+> - a AWS anexa SCPs/RCPs próprias na Root, incluindo uma restrição de região que **bloqueia
+>   sa-east-1**. O módulo [`infra/aws/terraform/org`](../infra/aws/terraform/org/README.md)
+>   reorganiza isso (OU Workloads + residência de dados em São Paulo) sem remover as proteções da AWS;
+> - o limite de gastos é removido: crie um orçamento imediatamente.
+
 ---
 
 ## Parte A — Blindar a conta root (10 min)
@@ -99,8 +110,21 @@ Responda:
 |---|---|
 | SSO session name | `paynorte` |
 | SSO start URL | a URL do passo 15 |
-| SSO region | `sa-east-1` |
+| SSO region | a **Região principal** do Identity Center (Painel → resumo das configurações; nas contas novas costuma ser `us-east-1`) |
 | SSO registration scopes | *(Enter)* |
+
+> A região do SSO é onde o Identity Center foi criado (só o login passa por ela). A região
+> **padrão do perfil** (`Default client Region`) é outra coisa: use `sa-east-1`.
+
+**Atalho para contas criadas pela nova experiência da AWS:** se o `aws configure sso` disser
+*"No AWS accounts are available to you"* (seu usuário ainda não tem permission set), use o
+login do console, que também gera credencial temporária:
+
+```bash
+aws login --profile paynorte-mgmt
+```
+
+Escolha a sessão da **conta de gerenciamento** na tela do navegador.
 
 O navegador abre para você aprovar. Depois escolha a conta, a role `BootstrapAdmin`,
 região padrão `sa-east-1`, saída `json` e nome de perfil **`paynorte-admin`**.

@@ -7,6 +7,5 @@ alert_email  = "seguranca@exemplo.com"
 enable_audit_baseline = true
 # WAF tem custo fixo (~US$ 20/mês com Bot Control) e precisa de um ALB: deixe false na conta de estudo.
 enable_waf = false
-# Só com AWS Organizations habilitado:
-enable_org_guardrails  = false
+# SCPs e OUs: ver o módulo org/ (roda na conta de gerenciamento)
 enable_identity_center = false

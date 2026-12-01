@@ -37,3 +37,8 @@ presentation/build/package-lock.json
 
 # Ferramentas locais de geração dos slides
 presentation/build/build-deck.js
+
+# Variáveis reais do Terraform (IDs de conta, e-mails) - nunca versionar
+*.tfvars
+!*.tfvars.example
+tfplan
