@@ -14,7 +14,7 @@
 
   <groupId>br.com.paynorte</groupId>
   <artifactId>pix-api</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
   <name>pix-api</name>
   <description>PayNorte - API de consulta de chaves Pix (demo DevSecOps)</description>
 
