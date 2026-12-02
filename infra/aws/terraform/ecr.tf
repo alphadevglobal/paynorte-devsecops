@@ -36,3 +36,8 @@ resource "aws_ecr_lifecycle_policy" "pix_api" {
     }]
   })
 }
+
+# Baseline de conta (custo zero): controles do Security Hub em nível de conta.
+module "account_baseline" {
+  source = "./modules/account-baseline"
+}
