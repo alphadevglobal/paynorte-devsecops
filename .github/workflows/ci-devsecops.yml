@@ -8,6 +8,7 @@
 #   - imagem configurada para rodar como root
 #   - Dockerfile/manifests/Terraform com misconfig HIGH/CRITICAL (Trivy config)
 #   - manifests que violam as políticas de admissão (Kyverno CLI)
+#   - alerta de risco ALTO no DAST (OWASP ZAP, aplicação rodando e autenticada)
 # Gates em modo RELATÓRIO (viram bloqueio depois da fase de saneamento - ver plano 90 dias):
 #   - SAST (Semgrep) e CVEs HIGH
 #
@@ -49,8 +50,8 @@ jobs:
           set -euo pipefail
           base=https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}
           file=gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
-          curl -sSfLO "$base/$file"
-          curl -sSfL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $file\$" | sha256sum -c -
+          curl --proto '=https' --tlsv1.2 -sSfLO "$base/$file"
+          curl --proto '=https' --tlsv1.2 -sSfL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $file\$" | sha256sum -c -
           tar -xzf "$file" gitleaks && sudo mv gitleaks /usr/local/bin/
 
       - name: Varredura de segredos (histórico completo)
@@ -193,8 +194,8 @@ jobs:
           set -euo pipefail
           base=https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}
           file=kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz
-          curl -sSfLO "$base/$file"
-          curl -sSfL "$base/checksums.txt" | grep " $file\$" | sha256sum -c -
+          curl --proto '=https' --tlsv1.2 -sSfLO "$base/$file"
+          curl --proto '=https' --tlsv1.2 -sSfL "$base/checksums.txt" | grep " $file\$" | sha256sum -c -
           tar -xzf "$file" kyverno && sudo mv kyverno /usr/local/bin/
 
       - name: GATE — manifests passam nas políticas de admissão
@@ -340,3 +341,110 @@ jobs:
           docker tag "$LOCAL_IMAGE" "$target"
           docker push "$target"
           echo "### ECR: \`$target\`" >> "$GITHUB_STEP_SUMMARY"
+
+  dast:
+    name: "7 · DAST (OWASP ZAP)"
+    # Ataca a aplicação RODANDO (caixa-preta), autenticada com token válido:
+    # complementa o SAST (que lê o código) com o que só aparece em execução.
+    needs: [build-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build da imagem para o teste
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: app
+          load: true
+          push: false
+          tags: pix-api:dast
+          cache-from: type=gha
+
+      - name: Subir a aplicação com chave e token de teste
+        run: |
+          set -euo pipefail
+          ./scripts/jwt-dev-keys.sh
+          docker run -d --name pix-api -p 8080:8080 -e LOG_FORMAT= \
+            -v "$PWD/.secrets/jwt-public.pem:/etc/pix-api/jwt/public.pem:ro" pix-api:dast
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/v1/pix/keys/x || true)
+            [ "$code" = 401 ] && break; sleep 2
+          done
+          TOKEN=$(./scripts/issue-token.sh zap-scanner pix.keys.read 1800)
+          echo "::add-mask::$TOKEN"
+          echo "ZAP_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+
+      - name: OWASP ZAP — scan ativo autenticado
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            zap-full-scan.py -t http://localhost:8080/api/v1/pix/keys/12345678909 -m 1 -I \
+            -J zap.json -r zap.html \
+            -z "-config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Authorization -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=Bearer ${ZAP_TOKEN}" \
+            || true
+
+      - name: GATE — falha com alerta de risco ALTO
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          data = json.load(open("zap/zap.json"))
+          names = {"3": "Alto", "2": "Médio", "1": "Baixo", "0": "Informativo"}
+          counts = {k: 0 for k in names}
+          high = []
+          for site in data.get("site", []):
+              for a in site.get("alerts", []):
+                  counts[a["riskcode"]] += 1
+                  if a["riskcode"] == "3":
+                      high.append(a["name"])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("### DAST (OWASP ZAP)\n\n| Risco | Alertas |\n|---|---|\n")
+              for k in ("3", "2", "1", "0"):
+                  f.write(f"| {names[k]} | {counts[k]} |\n")
+          if high:
+              print("::error::Alertas de risco ALTO: " + ", ".join(sorted(set(high))))
+              sys.exit(1)
+          print("Nenhum alerta de risco alto.")
+          PY
+
+      - name: Publicar relatório do ZAP
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dast-zap-report
+          path: zap/
+          if-no-files-found: ignore
+
+  sonar:
+    name: "8 · Qualidade (SonarQube Cloud)"
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # o Sonar usa o histórico para "código novo"
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build com cobertura (JaCoCo)
+        working-directory: app
+        run: mvn -B -ntp verify
+
+      - name: Análise e quality gate
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+
+      - name: Aviso (sem token configurado)
+        if: env.SONAR_TOKEN == ''
+        run: echo "::warning::SONAR_TOKEN não configurado; análise do SonarQube Cloud pulada."

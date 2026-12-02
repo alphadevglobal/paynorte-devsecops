@@ -76,15 +76,23 @@ resource "aws_ssoadmin_permission_set_inline_policy" "prod_operator" {
     Version = "2012-10-17"
     Statement = [
       {
+        # Só os clusters da PayNorte, só na região de São Paulo
         Sid      = "OperateEks"
         Effect   = "Allow"
-        Action   = ["eks:DescribeCluster", "eks:ListClusters", "eks:AccessKubernetesApi"]
-        Resource = "*"
+        Action   = ["eks:DescribeCluster", "eks:AccessKubernetesApi"]
+        Resource = "arn:aws:eks:sa-east-1:*:cluster/paynorte-*"
       },
       {
-        Sid      = "ReadLogsAndMetrics"
+        Sid      = "ReadPayNorteLogs"
         Effect   = "Allow"
-        Action   = ["logs:StartQuery", "logs:GetQueryResults", "logs:FilterLogEvents", "cloudwatch:GetMetricData"]
+        Action   = ["logs:StartQuery", "logs:FilterLogEvents"]
+        Resource = "arn:aws:logs:sa-east-1:*:log-group:/paynorte/*"
+      },
+      {
+        # Estas ações não suportam restrição por recurso (limitação da AWS); somente leitura
+        Sid      = "ReadOnlyWithoutResourceLevel"
+        Effect   = "Allow"
+        Action   = ["eks:ListClusters", "logs:GetQueryResults", "cloudwatch:GetMetricData"]
         Resource = "*"
       },
       {
