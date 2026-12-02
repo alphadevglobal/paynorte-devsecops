@@ -45,3 +45,9 @@ tfplan
 
 # Configuração local do backend do Terraform (nome do bucket contém ID da conta)
 backend.hcl
+
+# Apresentação e planilha: entregues como anexo, não versionadas no repositório público
+presentation/*.pptx
+presentation/*.xlsx
+presentation/build/plano.json
+presentation/build/build-plan-xlsx.py

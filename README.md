@@ -23,7 +23,7 @@ reproduzível fora da AWS.
 | `infra/aws/terraform/audit` | Conta de gerenciamento: CloudTrail **da organização** (WORM), Config + regras, GuardDuty, Security Hub (FSBP + CIS), alarmes CIS, orçamento | 6 |
 | `infra/aws/terraform` | Conta de workload: ECR (tag imutável, scan, KMS), role OIDC do GitHub, **WAF da API Pix**, permission sets | 1, 2, 5 |
 | `docs/` | Guia IAM passo a passo, evidências de auditoria, runbook de incidente, roteiro da demo, arquitetura | 1, 5, 6 |
-| `presentation/` | Apresentação (40 min) e planilha do plano de 90 dias | — |
+| `presentation/build/` | Gerador dos diagramas de arquitetura (`docs/*.svg` e `*.png`) | — |
 
 ## Rodar localmente (macOS)
 
