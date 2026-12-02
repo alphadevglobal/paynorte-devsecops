@@ -429,3 +429,8 @@ resource "aws_budgets_budget" "monthly" {
     subscriber_email_addresses = [var.alert_email]
   }
 }
+
+# Baseline de conta (custo zero): controles do Security Hub em nível de conta.
+module "account_baseline" {
+  source = "../modules/account-baseline"
+}
