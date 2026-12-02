@@ -176,7 +176,7 @@ for i, (cor, txt) in enumerate(leg):
     rs.cell(row=r, column=2).border = BORDER
     rs.cell(row=r, column=3, value=txt).font = B_FONT
 rs.cell(row=r2 + len(leg) + 2, column=2,
-        value="Abas: Cronograma · Primeira semana · Riscos · Dependências · Evidências · KPIs · Premissas · Trade-offs").font = \
+        value="Abas: Cronograma · Primeira semana · Riscos · Dependências · Evidências · KPIs · Premissas · Trade-offs · Laboratório AWS · Lições · Backlog de postura").font = \
     Font(name=F, size=10, color=GRAY, italic=True)
 
 # ---------------- Cronograma (Gantt) ----------------
@@ -386,6 +386,41 @@ tf.cell(row=r, column=1, value="Decisões pedidas à diretoria").font = Font(nam
 for i, x in enumerate(d["decisoes"]):
     tf.cell(row=r + 1 + i, column=1, value=f"{i + 1}.").font = B_FONT
     tf.cell(row=r + 1 + i, column=2, value=x).font = B_FONT
+
+# ---------------- Laboratório AWS (evidência real) ----------------
+lb = wb.create_sheet("Laboratório AWS")
+title(lb, "Laboratório AWS — controles aplicados e verificados",
+      "Aplicado como código (Terraform) em 3 contas reais da organização. Datas: 01–02/12/2026.")
+header(lb, 4, ["Controle", "Onde", "Evidência", "Como foi verificado"], [30, 30, 70, 44])
+for i, x in enumerate(d["laboratorio"]):
+    for j, v in enumerate([x["controle"], x["onde"], x["evidencia"], x["verificacao"]], start=1):
+        lb.cell(row=5 + i, column=j, value=v)
+body(lb, 5, 4 + len(d["laboratorio"]), 1, 4)
+
+# ---------------- Lições do ambiente real ----------------
+li = wb.create_sheet("Lições")
+title(li, "O que o ambiente real ensinou", "Cada falha do laboratório virou código e um controle mais forte (corrigida por PR com os gates).")
+header(li, 4, ["#", "Sintoma", "Causa", "Correção", "Ganho"], [5, 38, 42, 42, 34])
+for i, x in enumerate(d["licoes"]):
+    for j, v in enumerate([i + 1, x["sintoma"], x["causa"], x["correcao"], x["ganho"]], start=1):
+        li.cell(row=5 + i, column=j, value=v)
+body(li, 5, 4 + len(d["licoes"]), 1, 5, center_cols=(1,))
+
+# ---------------- Backlog de postura (Security Hub) ----------------
+bp = wb.create_sheet("Backlog de postura")
+title(bp, "Backlog de postura — controles do Security Hub ainda não atendidos",
+      "Os de custo zero já foram aplicados (módulo account-baseline). Custos qualitativos: validar no AWS Pricing Calculator.")
+header(bp, 4, ["Item", "Controle", "Por que importa", "Custo", "Prioridade", "Decisão"], [34, 18, 46, 34, 16, 16])
+for i, x in enumerate(d["backlog_postura"]):
+    for j, v in enumerate([x["item"], x["controle"], x["por_que"], x["custo"], x["prioridade"], "A decidir"], start=1):
+        bp.cell(row=5 + i, column=j, value=v)
+nbp = 4 + len(d["backlog_postura"])
+body(bp, 5, nbp, 1, 6, center_cols=(5, 6))
+dvd = DataValidation(type="list", formula1='"A decidir,Aprovado,Adiado,Recusado"')
+bp.add_data_validation(dvd)
+dvd.add(f"F5:F{nbp}")
+for r in range(5, nbp + 1):
+    mark_input(bp[f"F{r}"])
 
 for ws in wb.worksheets:  # impressão: paisagem, ajustar à largura da página
     ws.page_setup.orientation = "landscape"
