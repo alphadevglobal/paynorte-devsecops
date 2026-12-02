@@ -99,6 +99,7 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 | R8 | IdP corporativo não integra a tempo | Média | Médio | Diretório nativo do Identity Center temporário, com MFA obrigatório | TI corporativa |
 | R9 | Falsos positivos de SAST desacreditam o programa | Média | Médio | Modo relatório até calibrar regras; triagem pelos security champions | DevSecOps |
 | R10 | Incidente real durante a transição | Média | Alto | GuardDuty e alarmes desde a semana 1; runbook e plantão definidos | SRE |
+| R11 | Guardrails padrão do provedor conflitam com requisitos (ex.: SCP de região bloqueando sa-east-1) | Média | Alto | Inventariar SCPs/RCPs herdadas antes de aplicar; testar em conta de laboratório; OU por tipo de conta, sem remover as proteções do provedor | DevSecOps |
 
 ## Dependências
 
@@ -141,3 +142,28 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 2. Reservar 20% da capacidade das squads por 90 dias para dívida de segurança
 3. Patrocinar a regra: a partir do D30 nada vai para produção fora do pipeline
 4. Indicar um security champion por squad
+
+## Laboratório AWS (evidência real)
+
+| Controle | Evidência | Como foi verificado |
+|---|---|---|
+| Guardrails da organização | OU Workloads + SCP paynorte-guardrails; recurso regional permitido em sa-east-1 e negado (SCP) em us-east-1/us-east-2 | Chamadas de leitura via CLI na conta de workload |
+| Políticas de base do provedor preservadas | SCP de segurança gerenciada e RCP de perímetro de dados mantidas; SCP de região do provedor movida para a conta de identidade | list-policies-for-target por Root, OU e conta |
+| Trilha da organização imutável | CloudTrail multi-região das 3 contas, validação de integridade, bucket com Object Lock e KMS | get-trail-status: IsLogging=true; IsOrganizationTrail=true |
+| Conformidade contínua | 11 regras próprias + controles do Security Hub; MFA da raiz passou de NÃO CONFORME para CONFORME após correção | describe-compliance-by-config-rule |
+| Postura de segurança | Padrões READY; baseline de conta de custo zero aplicado nas 2 contas | get-enabled-standards |
+| Detecção e alerta | Alarme de uso da raiz disparou no login da raiz e notificou por SNS | describe-alarm-history (OK → ALARM) |
+| Publicação sem chave | Push via OIDC com sub imutável; tag imutável, KMS e scan; ECR e Trivy: 0 CVE crítica | describe-image-scan-findings + job 6 do pipeline |
+| Infraestrutura como código rastreável | Estado versionado e com lock em S3; plan sem diferenças nos módulos org, audit e workload | terraform plan -detailed-exitcode = 0 |
+| Mudança só por PR com gates | main protegida (6 checks obrigatórios, sem bypass); PR com Log4Shell BLOCKED; imagem assinada e verificada (cosign) | Ruleset ativo; push direto recusado (GH013) |
+
+## Lições do ambiente real
+
+| Sintoma | Causa | Correção | Ganho |
+|---|---|---|---|
+| Scan de dependências falhou com HTTP 429 | Maven Central limita requisições por IP dos runners | Cache Maven local + scan offline | Pipeline mais rápido e imune a limite externo |
+| Assinatura procurou a imagem no Docker Hub | Digest local diferente do digest do registry | Assinar pelo digest retornado no push | Assina exatamente o que foi publicado |
+| Config não gravava no bucket de evidências | Object Lock exige checksum em todo upload | Bucket próprio para o Config; WORM só na trilha | Evidência imutável preservada |
+| Pipeline negado ao assumir a role da AWS | GitHub emite o sub OIDC imutável (IDs de dono e repo) | Política de confiança com IDs (diagnóstico no CloudTrail) | Proteção contra repo-jacking |
+| Região de São Paulo bloqueada nas contas | SCP de região padrão do provedor na Root (Deny é cumulativo) | OU Workloads + SCP própria; a do provedor só na conta de identidade | Residência de dados no Brasil |
+| Security Hub com padrões INCOMPLETE | Padrões ativados antes do gravador do Config | Dependência explícita no Terraform | Instalação reproduzível em qualquer conta |
