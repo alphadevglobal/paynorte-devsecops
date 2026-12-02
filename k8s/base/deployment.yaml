@@ -57,6 +57,13 @@ spec:
                 secretKeyRef:
                   name: pix-api-actuator
                   key: password
+            # API protegida por JWT: chave pública do emissor montada a partir de Secret
+            - name: JWT_PUBLIC_KEY_LOCATION
+              value: file:/etc/pix-api/jwt/public.pem
+            - name: JWT_ISSUER
+              value: https://auth.paynorte.example
+            - name: JWT_AUDIENCE
+              value: pix-api
           resources:
             # memória request == limit: QoS previsível para a JVM; a JVM usa 70% disso como heap
             requests:
@@ -99,7 +106,14 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: jwt-public-key
+              mountPath: /etc/pix-api/jwt
+              readOnly: true
       volumes:
         - name: tmp              # único diretório gravável (rootfs é somente leitura)
           emptyDir:
             sizeLimit: 64Mi
+        - name: jwt-public-key   # criado fora do Git (scripts/jwt-dev-keys.sh / External Secrets na AWS)
+          secret:
+            secretName: pix-api-jwt
+            defaultMode: 0444
