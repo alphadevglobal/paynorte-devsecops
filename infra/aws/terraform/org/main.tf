@@ -12,6 +12,10 @@
 # Por isso a SCP de região da AWS sai da Root e passa a valer só na conta de identidade.
 
 terraform {
+  # Estado remoto no S3 (bucket criado por scripts/bootstrap-tfstate.sh), com lock nativo.
+  # Bucket/chave em backend.hcl (local, não versionado):
+  #   terraform init -backend-config=backend.hcl
+  backend "s3" {}
   required_version = ">= 1.9"
   required_providers {
     aws = {
