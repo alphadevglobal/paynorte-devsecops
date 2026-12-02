@@ -6,14 +6,10 @@ terraform {
       version = "~> 6.74"
     }
   }
-  # Estado remoto com lock e criptografia (criar o bucket antes; ver docs/aws-iam-setup.md):
-  # backend "s3" {
-  #   bucket       = "paynorte-tfstate-<ACCOUNT_ID>"
-  #   key          = "security-baseline/terraform.tfstate"
-  #   region       = "sa-east-1"
-  #   encrypt      = true
-  #   use_lockfile = true
-  # }
+  # Estado remoto no S3 (bucket criado por scripts/bootstrap-tfstate.sh), com lock nativo.
+  # Bucket/chave em backend.hcl (local, não versionado):
+  #   terraform init -backend-config=backend.hcl
+  backend "s3" {}
 }
 
 provider "aws" {

@@ -42,3 +42,6 @@ presentation/build/build-deck.js
 *.tfvars
 !*.tfvars.example
 tfplan
+
+# Configuração local do backend do Terraform (nome do bucket contém ID da conta)
+backend.hcl

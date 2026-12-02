@@ -8,10 +8,11 @@ aws login --profile paynorte-mgmt
 
 ```bash
 cp terraform.tfvars.example terraform.tfvars   # preencher IDs (arquivo não versionado)
+cp backend.hcl.example backend.hcl             # bucket de estado (criado por scripts/bootstrap-tfstate.sh)
 ```
 
 ```bash
-AWS_PROFILE=paynorte-mgmt terraform init && AWS_PROFILE=paynorte-mgmt terraform plan -out tfplan
+AWS_PROFILE=paynorte-mgmt terraform init -backend-config=backend.hcl && AWS_PROFILE=paynorte-mgmt terraform plan -out tfplan
 ```
 
 ```bash

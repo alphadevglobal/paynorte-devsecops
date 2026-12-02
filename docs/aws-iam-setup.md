@@ -143,7 +143,14 @@ O `~/.aws/config` não guarda segredo nenhum; o token fica em cache e expira soz
 
 ## Parte E — Baseline de segurança e OIDC do GitHub via Terraform (10 min)
 
-Com o perfil SSO ativo, aplique o baseline:
+Com o perfil ativo, crie primeiro o bucket de **estado do Terraform** (versionado, criptografado,
+com lock nativo), um por conta:
+
+```bash
+./scripts/bootstrap-tfstate.sh paynorte-mgmt sa-east-1
+```
+
+Depois aplique o baseline (cada módulo tem um `backend.hcl.example` para copiar como `backend.hcl`):
 
 ```bash
 cd infra/aws/terraform && cp terraform.tfvars.example terraform.tfvars
@@ -152,7 +159,7 @@ cd infra/aws/terraform && cp terraform.tfvars.example terraform.tfvars
 Edite `terraform.tfvars` (usuário do GitHub e e-mail de alertas) e rode:
 
 ```bash
-AWS_PROFILE=paynorte-admin terraform init && AWS_PROFILE=paynorte-admin terraform plan -out tfplan
+AWS_PROFILE=paynorte-admin terraform init -backend-config=backend.hcl && AWS_PROFILE=paynorte-admin terraform plan -out tfplan
 ```
 
 ```bash
