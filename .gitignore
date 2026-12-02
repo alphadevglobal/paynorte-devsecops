@@ -51,3 +51,6 @@ presentation/*.pptx
 presentation/*.xlsx
 presentation/build/plano.json
 presentation/build/build-plan-xlsx.py
+
+# Chaves locais do laboratório (JWT)
+.secrets/

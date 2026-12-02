@@ -12,7 +12,7 @@ reproduzível fora da AWS.
 
 | Caminho | Conteúdo | Problema do case |
 |---|---|---|
-| `app/` | API Spring Boot 4.2 / Java 21: consulta de chave Pix com dados mascarados, anti-enumeração (balde de fichas) e Actuator protegido | 4, 5 |
+| `app/` | API Spring Boot 4.2 / Java 21: consulta de chave Pix protegida por **OAuth2/JWT** (escopo, emissor, audiência), dados mascarados, anti-enumeração por cliente autenticado e Actuator protegido | 4, 5 |
 | `app/Dockerfile` | Multi-stage, **distroless**, UID **65532**, JVM com `MaxRAMPercentage`, base fixada por digest | 3, 4 |
 | `.github/workflows/ci-devsecops.yml` | Pipeline com gates: gitleaks, testes, Semgrep, **Trivy SCA (falha em CRÍTICA)**, Trivy config, Kyverno CLI, imagem não-root, scan da imagem, SBOM, cosign, ECR via **OIDC** | 2, 3, 6 |
 | `k8s/base` | Namespace PSA `restricted`, securityContext restrito, requests/limits, probes, **NetworkPolicy** default-deny, PDB | 3, 4 |
@@ -41,7 +41,8 @@ make verify         # evidências: não-root, JVM x limite, Actuator, NetworkPol
 make demo-vuln      # gate barrando Log4Shell (CVE-2021-44228)
 ```
 
-API: `make port-forward` e depois `curl localhost:8080/api/v1/pix/keys/12345678909`.
+API (exige token OAuth2/JWT com escopo `pix.keys.read`): `make port-forward` e, em outro terminal,
+`curl -H "Authorization: Bearer $(make -s token)" localhost:8080/api/v1/pix/keys/12345678909`.
 
 ## Evidências no GitHub
 

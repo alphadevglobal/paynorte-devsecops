@@ -13,9 +13,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,7 +26,7 @@ public class PixKeyController {
 
     /** Log de auditoria separado: vai para o SIEM com retenção própria. Sem PII. */
     private static final Logger AUDIT = LoggerFactory.getLogger("AUDIT");
-    private static final Pattern CLIENT_ID = Pattern.compile("^[A-Za-z0-9_-]{1,64}$");
+    private static final Pattern CLIENT_ID = Pattern.compile("^[A-Za-z0-9_.:-]{1,128}$");
 
     public record PixKeyResponse(String keyType, String key, String ownerName, String document,
                                  String ispb, String bank) {}
@@ -40,11 +41,10 @@ public class PixKeyController {
 
     @GetMapping("/{key}")
     public ResponseEntity<?> lookup(@PathVariable String key,
-                                    @RequestHeader(value = "X-Client-Id", required = false) String clientHeader,
+                                    @AuthenticationPrincipal Jwt jwt,
                                     HttpServletRequest request) {
-        // Em produção o cliente vem do certificado mTLS / token OAuth2, não de um header livre.
-        String clientId = clientHeader != null && CLIENT_ID.matcher(clientHeader).matches()
-                ? clientHeader : "ip-" + request.getRemoteAddr();
+        // Cliente autenticado pelo token (client credentials): não dá para forjar trocando um header.
+        String clientId = clientIdFrom(jwt);
 
         long wait = limiter.secondsUntilAllowed(clientId);
         if (wait > 0) {
@@ -73,6 +73,17 @@ public class PixKeyController {
                         Masking.document(e.document()), e.ispb(), e.bank())))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(problem(HttpStatus.NOT_FOUND, "Chave Pix não encontrada.", request)));
+    }
+
+    /** client_id (padrão OAuth2), depois azp e sub. Valor fora do padrão é tratado como suspeito. */
+    static String clientIdFrom(Jwt jwt) {
+        for (String claim : new String[] {"client_id", "azp", "sub"}) {
+            String value = jwt.getClaimAsString(claim);
+            if (value != null && !value.isBlank()) {
+                return CLIENT_ID.matcher(value).matches() ? value : "invalid-client";
+            }
+        }
+        return "unknown-client";
     }
 
     private static ProblemDetail problem(HttpStatus status, String detail, HttpServletRequest req) {

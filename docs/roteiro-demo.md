@@ -20,9 +20,11 @@ Mostrar o diagrama do pipeline. "Cada problema do case virou um gate automático
 
 ## 5:00–9:00 · Demo 2 — imagem endurecida, sem root
 ```bash
-docker inspect -f '{{.Config.User}}' pix-api:1.0.0          # 65532:65532
-docker run --rm -d --name demo --memory 512m -e LOG_FORMAT= pix-api:1.0.0
+docker inspect -f '{{.Config.User}}' pix-api:1.1.0          # 65532:65532
+docker run --rm -d --name demo --memory 512m -e LOG_FORMAT= -v "$PWD/.secrets/jwt-public.pem:/etc/pix-api/jwt/public.pem:ro" -p 18090:8080 pix-api:1.1.0
 docker logs demo | grep "runtime info"                       # user=nonroot maxHeap=360MB containerLimit=512MB
+curl -s -o /dev/null -w '%{http_code}\n' localhost:18090/api/v1/pix/keys/12345678909          # 401 sem token
+curl -s -H "Authorization: Bearer $(make -s token)" localhost:18090/api/v1/pix/keys/12345678909   # 200 mascarado
 docker exec demo sh                                          # falha: não existe shell
 docker rm -f demo
 ```
@@ -35,7 +37,7 @@ kubectl -n pix get pods,svc,networkpolicy
 make verify
 ```
 Narrar cada bloco do `verify`: securityContext + limits, processo com UID 65532 visto do nó,
-heap x limite, Actuator 401/404, NetworkPolicy (pix-clients 200 × intruder bloqueado),
+heap x limite, Actuator 401/404, API com JWT (sem token 401, sem escopo 403, válido 200), NetworkPolicy (pix-clients 200 × intruder bloqueado),
 admissão em duas camadas (PSA recusa root; Kyverno recusa `:latest`/sem limits).
 
 Opcional (se sobrar tempo): `make argocd` e mostrar o selfHeal desfazendo um `kubectl scale`.

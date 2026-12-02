@@ -49,6 +49,13 @@ logging:
       console: ${LOG_FORMAT:ecs}
 
 pix:
+  security:
+    jwt:
+      # Lab: chave pública montada via Secret (scripts/jwt-dev-keys.sh).
+      # Produção: chave/JWKS do provedor de identidade (ex.: Cognito, IdP corporativo).
+      public-key: ${JWT_PUBLIC_KEY_LOCATION:file:/etc/pix-api/jwt/public.pem}
+      issuer: ${JWT_ISSUER:https://auth.paynorte.example}
+      audience: ${JWT_AUDIENCE:pix-api}
   anti-enumeration:
     capacity: 20
     refill-per-minute: 20

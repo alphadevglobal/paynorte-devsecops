@@ -9,7 +9,9 @@ ok()   { printf "  \033[32m✔\033[0m %s\n" "$*"; }
 bad()  { printf "  \033[31m✘\033[0m %s\n" "$*"; }
 step() { printf "\n\033[1m== %s ==\033[0m\n" "$*"; }
 
-POD=$(kubectl -n $NS get pod -l app.kubernetes.io/name=pix-api -o jsonpath='{.items[0].metadata.name}')
+kubectl -n $NS rollout status deploy/pix-api --timeout=180s >/dev/null
+# pod mais recente e em execução (evita pegar um pod antigo ainda terminando)
+POD=$(kubectl -n $NS get pod -l app.kubernetes.io/name=pix-api --field-selector=status.phase=Running --sort-by=.metadata.creationTimestamp -o jsonpath="{.items[-1:].metadata.name}")
 
 step "1. Pod e securityContext"
 kubectl -n $NS get pod "$POD" -o wide
@@ -33,14 +35,24 @@ PASS=$(kubectl -n $NS get secret pix-api-actuator -o jsonpath='{.data.password}'
 code=$(curl -s -o /dev/null -w '%{http_code}' -u "actuator:$PASS" localhost:18081/actuator/env); [ "$code" = 404 ] && ok "/actuator/env não exposto -> $code" || bad "/actuator/env -> $code"
 kill $PF 2>/dev/null; wait $PF 2>/dev/null
 
-step "6. NetworkPolicy"
+step "6. API exige token OAuth2 (JWT)"
+TOKEN=$("$ROOT/scripts/issue-token.sh" psp-demo pix.keys.read 300)
+NOSCOPE=$("$ROOT/scripts/issue-token.sh" psp-demo payments.write 300)
+kubectl -n $NS port-forward svc/pix-api 18080:80 >/dev/null 2>&1 & PF=$!; sleep 3
+URL=localhost:18080/api/v1/pix/keys/12345678909
+code=$(curl -s -o /dev/null -w '%{http_code}' $URL); [ "$code" = 401 ] && ok "sem token -> $code" || bad "sem token -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $NOSCOPE" $URL); [ "$code" = 403 ] && ok "token sem escopo pix.keys.read -> $code" || bad "sem escopo -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" $URL); [ "$code" = 200 ] && ok "token válido -> $code (dados mascarados)" || bad "token válido -> $code"
+kill $PF 2>/dev/null; wait $PF 2>/dev/null
+
+step "7. NetworkPolicy (com token válido: o bloqueio é da rede, não da autenticação)"
 kubectl apply -f "$ROOT/k8s/tests/clients.yaml" >/dev/null
 for ns in pix-clients intruder; do
   name="np-test-$RANDOM"
   overrides=$(cat <<JSON
 {"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":100,"seccompProfile":{"type":"RuntimeDefault"}},
  "containers":[{"name":"$name","image":"curlimages/curl:${CURL_TAG:-8.23.0}",
-  "args":["-s","-o","/dev/null","-w","%{http_code}","--max-time","5","http://pix-api.pix.svc.cluster.local/api/v1/pix/keys/12345678909"],
+  "args":["-s","-o","/dev/null","-w","%{http_code}","--max-time","5","-H","Authorization: Bearer $TOKEN","http://pix-api.pix.svc.cluster.local/api/v1/pix/keys/12345678909"],
   "securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}
 JSON
 )
@@ -53,9 +65,9 @@ JSON
   fi
 done
 
-step "7. Admissão — camada 1 (Pod Security Admission): pod root/privilegiado"
+step "8. Admissão — camada 1 (Pod Security Admission): pod root/privilegiado"
 kubectl apply -f "$ROOT/k8s/tests/root-pod.yaml" 2>&1 | sed -E 's#error when creating "[^"]*": ##; s/^/  /' | head -4
 
-step "8. Admissão — camada 2 (Kyverno): pod passa no PSA, mas viola regras PayNorte"
+step "9. Admissão — camada 2 (Kyverno): pod passa no PSA, mas viola regras PayNorte"
 kubectl apply -f "$ROOT/k8s/tests/psa-ok-but-noncompliant-pod.yaml" 2>&1 | sed -E 's#error when creating "[^"]*": ##; s/^/  /' | head -12
 echo

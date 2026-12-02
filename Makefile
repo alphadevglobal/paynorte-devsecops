@@ -5,7 +5,7 @@ SHELL        := /bin/bash
 export JAVA_HOME ?= /opt/homebrew/opt/openjdk@21
 CLUSTER      ?= paynorte
 IMAGE        ?= pix-api
-TAG          ?= 1.0.0
+TAG          ?= 1.1.0
 
 .PHONY: help
 help: ## Lista os alvos
@@ -56,7 +56,7 @@ demo-vuln: ## DEMO: gate de SCA barrando Log4Shell (não altera o repo)
 	./scripts/demo-vulnerable-dependency.sh
 
 # ---------- Kubernetes local ----------
-.PHONY: cluster-up policies secret deploy up verify port-forward argocd down
+.PHONY: cluster-up policies secret token deploy up verify port-forward argocd down
 cluster-up: ## Cria o cluster kind
 	kind get clusters | grep -qx $(CLUSTER) || kind create cluster --config kind/cluster.yaml --wait 180s
 
@@ -68,8 +68,12 @@ policies: ## Instala Kyverno e aplica as políticas de admissão
 	  --set cleanupController.enabled=false --set reportsController.enabled=false
 	kubectl apply -f k8s/policies/kyverno/
 
-secret: ## Cria o Secret do Actuator (fora do Git)
+secret: ## Cria os Secrets (Actuator e chave pública JWT), fora do Git
 	./scripts/create-local-secret.sh
+	./scripts/jwt-dev-keys.sh
+
+token: ## Emite um JWT de teste para a API: make token CLIENT=psp-demo
+	@./scripts/issue-token.sh $${CLIENT:-psp-demo}
 
 deploy: ## Carrega a imagem no kind e aplica os manifests
 	kind load docker-image $(IMAGE):$(TAG) --name $(CLUSTER)
