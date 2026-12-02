@@ -369,7 +369,7 @@ jobs:
         run: |
           set -euo pipefail
           ./scripts/jwt-dev-keys.sh
-          docker run -d --name pix-api -p 8080:8080 -e LOG_FORMAT= \
+          docker run -d --name pix-api -p 8080:8080 -e LOG_FORMAT=ecs \
             -v "$PWD/.secrets/jwt-public.pem:/etc/pix-api/jwt/public.pem:ro" pix-api:dast
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/v1/pix/keys/x || true)
@@ -388,6 +388,18 @@ jobs:
             -J zap.json -r zap.html \
             -z "-config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Authorization -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=Bearer ${ZAP_TOKEN}" \
             || true
+
+      - name: Evidência — o scan chegou autenticado na aplicação
+        run: |
+          # Só requisições com token válido chegam ao controller e geram log de auditoria.
+          docker logs pix-api 2>/dev/null | grep '"event":"pix.key.lookup"' > zap/audit.log || true
+          total=$(wc -l < zap/audit.log | tr -d ' ')
+          echo "Consultas autenticadas registradas durante o scan: $total"
+          for o in FOUND NOT_FOUND INVALID_FORMAT RATE_LIMITED; do
+            echo "  $o: $(grep -c "\"outcome\":\"$o\"" zap/audit.log || true)"
+          done
+          echo "Consultas autenticadas durante o DAST: **$total** (log de auditoria da aplicação)" >> "$GITHUB_STEP_SUMMARY"
+          [ "$total" -gt 0 ] || { echo "::error::Nenhuma requisição autenticada chegou à API: o DAST não testou a aplicação de verdade"; exit 1; }
 
       - name: GATE — falha com alerta de risco ALTO
         run: |
