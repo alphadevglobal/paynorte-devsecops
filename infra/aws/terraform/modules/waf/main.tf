@@ -28,7 +28,7 @@ data "aws_partition" "current" {}
 
 resource "aws_wafv2_ip_set" "emergency" {
   name               = "${var.name}-emergency-block"
-  description        = "IOCs confirmados em incidente (revisar ao encerrar)"
+  description        = "IOCs confirmados em incidente - revisar ao encerrar"
   scope              = "REGIONAL"
   ip_address_version = "IPV4"
   addresses          = var.emergency_block_cidrs
@@ -48,7 +48,7 @@ resource "aws_wafv2_regex_pattern_set" "attack_tools" {
 
 resource "aws_wafv2_regex_pattern_set" "http_clients" {
   name        = "${var.name}-http-client-ua"
-  description = "Clientes HTTP genéricos usados em automação"
+  description = "Clientes HTTP genericos usados em automacao"
   scope       = "REGIONAL"
   dynamic "regular_expression" {
     for_each = ["(?i)^curl\\/", "(?i)^(python-requests|python-urllib|aiohttp|httpie)", "(?i)^(go-http-client|wget|libwww-perl|okhttp|java\\/|apache-httpclient|postmanruntime|insomnia)"]

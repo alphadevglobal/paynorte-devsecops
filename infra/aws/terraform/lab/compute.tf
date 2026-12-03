@@ -60,7 +60,7 @@ resource "aws_vpc_security_group_ingress_rule" "alb_https" {
 resource "aws_vpc_security_group_egress_rule" "alb_to_node" {
   for_each                     = toset(["30443", "30081"])
   security_group_id            = aws_security_group.alb.id
-  description                  = "ALB -> NodePort ${each.key}"
+  description                  = "ALB para NodePort ${each.key}"
   referenced_security_group_id = aws_security_group.node.id
   from_port                    = tonumber(each.key)
   to_port                      = tonumber(each.key)
@@ -76,7 +76,7 @@ resource "aws_security_group" "node" {
 resource "aws_vpc_security_group_ingress_rule" "node_from_alb" {
   for_each                     = toset(["30443", "30081"])
   security_group_id            = aws_security_group.node.id
-  description                  = "ALB -> NodePort ${each.key}"
+  description                  = "ALB para NodePort ${each.key}"
   referenced_security_group_id = aws_security_group.alb.id
   from_port                    = tonumber(each.key)
   to_port                      = tonumber(each.key)
