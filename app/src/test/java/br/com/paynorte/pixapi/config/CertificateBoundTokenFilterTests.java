@@ -46,6 +46,24 @@ class CertificateBoundTokenFilterTests {
     }
 
     @Test
+    void acceptsAlbEncodingThatKeepsPlusSignsLiteral() throws Exception {
+        // Formato real do ALB: URL-encoded, mas com '+', '=' e '/' sem codificar.
+        String alb = URLEncoder.encode(pem(CERT), StandardCharsets.UTF_8)
+                .replace("%2B", "+").replace("%3D", "=").replace("%2F", "/");
+        assertThat(alb).contains("+");
+        MockHttpServletRequest req = api();
+        req.addHeader(HEADER, alb);
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        new CertificateBoundTokenFilter(HEADER).doFilter(req, res, chain);
+
+        assertThat(chain.getRequest()).isNotNull();
+        assertThat(req.getAttribute(CertificateBoundTokenFilter.THUMBPRINT_ATTRIBUTE))
+                .isEqualTo(CertificateBoundTokenFilter.thumbprint(CERT));
+    }
+
+    @Test
     void ignoresBalancerHeaderWhenNotConfigured() throws Exception {
         MockHttpServletRequest req = api();
         req.addHeader(HEADER, URLEncoder.encode(pem(CERT), StandardCharsets.UTF_8));

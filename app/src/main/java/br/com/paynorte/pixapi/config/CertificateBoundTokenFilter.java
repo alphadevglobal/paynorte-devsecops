@@ -21,6 +21,7 @@ import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.Base64;
+import java.util.regex.Pattern;
 
 /**
  * mTLS + token vinculado ao certificado (RFC 8705, "certificate-bound access tokens").
@@ -45,6 +46,7 @@ public class CertificateBoundTokenFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(CertificateBoundTokenFilter.class);
     static final String CERT_ATTRIBUTE = "jakarta.servlet.request.X509Certificate";
     public static final String THUMBPRINT_ATTRIBUTE = "pix.mtls.thumbprint";
+    private static final Pattern PEM_MARKERS = Pattern.compile("-----(BEGIN|END)[^-]*-----");
 
     private final String trustedHeader;
 
@@ -79,9 +81,14 @@ public class CertificateBoundTokenFilter extends OncePerRequestFilter {
             String value = request.getHeader(trustedHeader);
             if (value != null && !value.isBlank()) {
                 try {
-                    String pem = URLDecoder.decode(value, StandardCharsets.UTF_8);
+                    // O ALB codifica o PEM em URL mas mantém '+' literal (caractere do base64);
+                    // URLDecoder trocaria '+' por espaço e corromperia o certificado. Por isso
+                    // o '+' é preservado e só o corpo base64 entre os marcadores é usado.
+                    String pem = URLDecoder.decode(value.replace("+", "%2B"), StandardCharsets.UTF_8);
+                    String body = PEM_MARKERS.matcher(pem).replaceAll("").replaceAll("\\s", "");
+                    byte[] der = Base64.getDecoder().decode(body);
                     return (X509Certificate) CertificateFactory.getInstance("X.509")
-                            .generateCertificate(new ByteArrayInputStream(pem.getBytes(StandardCharsets.US_ASCII)));
+                            .generateCertificate(new ByteArrayInputStream(der));
                 } catch (CertificateException | IllegalArgumentException e) {
                     log.warn("cabeçalho de certificado inválido");
                 }
