@@ -83,6 +83,9 @@ resource "aws_vpc_security_group_ingress_rule" "node_from_alb" {
   ip_protocol                  = "tcp"
 }
 
+# Saída HTTPS para instalar k3s/ArgoCD, puxar a imagem do GHCR e falar com SSM e Secrets
+# Manager. Só a porta 443 e sem nenhuma entrada; em produção vai por NAT + VPC endpoints.
+#trivy:ignore:AWS-0104
 resource "aws_vpc_security_group_egress_rule" "node_https" {
   security_group_id = aws_security_group.node.id
   description       = "Saida HTTPS (GitHub, GHCR, SSM, Secrets Manager)"

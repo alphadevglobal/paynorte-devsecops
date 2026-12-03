@@ -1,4 +1,10 @@
 # ---------- Trust store do mTLS (só a CA PÚBLICA dos clientes) ----------
+resource "aws_kms_key" "truststore" {
+  description             = "PayNorte lab - bucket do trust store mTLS"
+  enable_key_rotation     = true
+  deletion_window_in_days = 7
+}
+
 resource "aws_s3_bucket" "truststore" {
   bucket        = "paynorte-lab-truststore-${data.aws_caller_identity.current.account_id}"
   force_destroy = true
@@ -16,8 +22,10 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "truststore" {
   bucket = aws_s3_bucket.truststore.id
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.truststore.arn
     }
+    bucket_key_enabled = true
   }
 }
 

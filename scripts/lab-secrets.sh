@@ -28,7 +28,7 @@ put() { # nome arquivo-json
 jq -n --rawfile c "$M/pix-api.crt" --rawfile k "$M/pix-api.key" --rawfile a "$M/ca.crt" \
   '{"tls.crt":$c,"tls.key":$k,"ca.crt":$a}' > "$tmp/tls.json"
 jq -n --rawfile p "$S/jwt-public.pem" '{"public.pem":$p}' > "$tmp/jwt.json"
-if [ ! -f "$S/lab-actuator-password" ]; then openssl rand -base64 24 | tr -d '/+=' | cut -c1-24 > "$S/lab-actuator-password"; fi
+if [[ ! -f "$S/lab-actuator-password" ]]; then openssl rand -base64 24 | tr -d '/+=' | cut -c1-24 > "$S/lab-actuator-password"; fi
 jq -n --rawfile p "$S/lab-actuator-password" '{"username":"actuator","password":($p|rtrimstr("\n"))}' > "$tmp/act.json"
 put pix-api-tls "$tmp/tls.json"
 put pix-api-jwt "$tmp/jwt.json"
@@ -37,7 +37,7 @@ put pix-api-actuator "$tmp/act.json"
 # Certificado do ALB no ACM (reimporta no mesmo ARN se já existir)
 arn_file="$S/lab-acm-arn"
 args=(--region "$REGION" --certificate "fileb://$M/pix-api.crt" --private-key "fileb://$M/pix-api.key" --certificate-chain "fileb://$M/ca.crt")
-if [ -s "$arn_file" ]; then
+if [[ -s "$arn_file" ]]; then
   aws acm import-certificate "${args[@]}" --certificate-arn "$(cat "$arn_file")" >/dev/null
 else
   aws acm import-certificate "${args[@]}" --tags Key=Project,Value=paynorte-devsecops --query CertificateArn --output text > "$arn_file"
