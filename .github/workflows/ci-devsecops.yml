@@ -365,22 +365,32 @@ jobs:
           tags: pix-api:dast
           cache-from: type=gha
 
-      - name: Subir a aplicação com chave e token de teste
+      - name: Subir a aplicação com mTLS, chave e token de teste
         run: |
           set -euo pipefail
           ./scripts/jwt-dev-keys.sh
+          ./scripts/mtls-dev-certs.sh zap-scanner
+          # Material de teste fora do workspace (não entra em artefato), legível pelos containers.
+          D="$RUNNER_TEMP/dast"; mkdir -p "$D"
+          cp .secrets/mtls/pix-api.crt .secrets/mtls/pix-api.key .secrets/mtls/ca.crt .secrets/jwt-public.pem "$D/"
+          P12_PASS=$(openssl rand -hex 16); echo "::add-mask::$P12_PASS"
+          openssl pkcs12 -export -in .secrets/mtls/zap-scanner.crt -inkey .secrets/mtls/zap-scanner.key \
+            -out "$D/zap-scanner.p12" -passout "pass:$P12_PASS" -name zap-scanner
+          chmod 644 "$D"/*
           # Limitador anti-enumeração afrouxado SÓ aqui: senão o scan ativo leva 429 e os
           # payloads de ataque não chegam à lógica (o limitador tem teste próprio no job 2).
-          docker run -d --name pix-api -p 8080:8080 -e LOG_FORMAT=ecs \
+          docker run -d --name pix-api -p 8443:8443 -e LOG_FORMAT=ecs -e SPRING_PROFILES_ACTIVE=mtls \
             -e PIX_ANTIENUMERATION_CAPACITY=100000 -e PIX_ANTIENUMERATION_REFILLPERMINUTE=100000 \
-            -v "$PWD/.secrets/jwt-public.pem:/etc/pix-api/jwt/public.pem:ro" pix-api:dast
+            -e TLS_CERT=file:/certs/pix-api.crt -e TLS_KEY=file:/certs/pix-api.key -e TLS_CLIENT_CA=file:/certs/ca.crt \
+            -e JWT_PUBLIC_KEY_LOCATION=file:/certs/jwt-public.pem -v "$D:/certs:ro" pix-api:dast
           for i in $(seq 1 60); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/v1/pix/keys/x || true)
+            code=$(curl -sk -o /dev/null -w '%{http_code}' https://localhost:8443/api/v1/pix/keys/x || true)
             [ "$code" = 401 ] && break; sleep 2
           done
-          TOKEN=$(./scripts/issue-token.sh zap-scanner pix.keys.read 1800)
+          # Token vinculado ao certificado do ZAP (cnf.x5t#S256)
+          TOKEN=$(./scripts/issue-token.sh zap-scanner pix.keys.read 1800 .secrets/mtls/zap-scanner.crt)
           echo "::add-mask::$TOKEN"
-          echo "ZAP_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          { echo "ZAP_TOKEN=$TOKEN"; echo "ZAP_P12_PASS=$P12_PASS"; echo "DAST_DIR=$D"; } >> "$GITHUB_ENV"
 
       - name: OWASP ZAP — scan ativo autenticado (Automation Framework)
         run: |
@@ -391,8 +401,12 @@ jobs:
           plan="$RUNNER_TEMP/zap-plan.yaml"
           sed "s#__ZAP_TOKEN__#${ZAP_TOKEN}#g" .github/zap/dast-plan.yaml > "$plan"
           docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" -v "$plan:/zap/plan.yaml:ro" \
+            -v "$DAST_DIR/zap-scanner.p12:/zap/client.p12:ro" \
             ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
-            zap.sh -cmd -port 8090 -autorun /zap/plan.yaml \
+            zap.sh -cmd -port 8090 \
+              -config certificate.pkcs12.path=/zap/client.p12 -config "certificate.pkcs12.password=$ZAP_P12_PASS" \
+              -config certificate.pkcs12.index=0 -config certificate.use=true \
+              -autorun /zap/plan.yaml \
             || true
           rm -f "$plan"
           sudo chown -R "$(id -u):$(id -g)" zap

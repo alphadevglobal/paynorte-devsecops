@@ -1,5 +1,9 @@
 package br.com.paynorte.pixapi.pix;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -22,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/pix/keys")
+@Tag(name = "Chaves Pix", description = "Consulta de chaves Pix com dados mascarados e proteção contra enumeração")
 public class PixKeyController {
 
     /** Log de auditoria separado: vai para o SIEM com retenção própria. Sem PII. */
@@ -40,9 +45,20 @@ public class PixKeyController {
     }
 
     @GetMapping("/{key}")
-    public ResponseEntity<?> lookup(@PathVariable String key,
-                                    @AuthenticationPrincipal Jwt jwt,
-                                    HttpServletRequest request) {
+    @Operation(summary = "Consulta uma chave Pix",
+            description = "Exige mTLS com certificado da PayNorte e JWT com escopo pix.keys.read vinculado ao "
+                    + "certificado (cnf.x5t#S256). Retorna somente dados mascarados (Manual de Segurança do SFN, "
+                    + "vol. II, seção 6, item 5). Consultas a chaves inexistentes consomem mais do limite do cliente.")
+    @ApiResponse(responseCode = "200", description = "Chave encontrada (dados mascarados)")
+    @ApiResponse(responseCode = "400", description = "Formato de chave inválido")
+    @ApiResponse(responseCode = "401", description = "Sem certificado, token ausente/inválido ou não vinculado ao certificado")
+    @ApiResponse(responseCode = "403", description = "Token sem o escopo pix.keys.read")
+    @ApiResponse(responseCode = "404", description = "Chave não encontrada")
+    @ApiResponse(responseCode = "429", description = "Limite de consultas do cliente excedido (token bucket)")
+    public ResponseEntity<?> lookup(@Parameter(description = "CPF, CNPJ, e-mail, celular (+55...) ou chave aleatória")
+                                    @PathVariable String key,
+                                    @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
+                                    @Parameter(hidden = true) HttpServletRequest request) {
         // Cliente autenticado pelo token (client credentials): não dá para forjar trocando um header.
         String clientId = clientIdFrom(jwt);
 

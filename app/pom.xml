@@ -14,7 +14,7 @@
 
   <groupId>br.com.paynorte</groupId>
   <artifactId>pix-api</artifactId>
-  <version>1.1.0</version>
+  <version>1.2.0</version>
   <name>pix-api</name>
   <description>PayNorte - API de consulta de chaves Pix (demo DevSecOps)</description>
 
@@ -45,6 +45,12 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-validation</artifactId>
     </dependency>
+    <!-- Documentação OpenAPI/Swagger: servida só na porta de gestão (8081), com credencial -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+      <version>3.2.0</version>
+    </dependency>
     <dependency>
       <groupId>io.micrometer</groupId>
       <artifactId>micrometer-registry-prometheus</artifactId>
@@ -53,6 +59,13 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Só em teste: gera certificados X.509 para os testes de mTLS -->
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcpkix-jdk18on</artifactId>
+      <version>1.86</version>
       <scope>test</scope>
     </dependency>
   </dependencies>

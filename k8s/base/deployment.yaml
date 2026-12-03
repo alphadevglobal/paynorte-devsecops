@@ -42,11 +42,14 @@ spec:
           image: pix-api
           imagePullPolicy: IfNotPresent
           ports:
-            - name: http
-              containerPort: 8080
+            - name: https          # API com mTLS (perfil mtls)
+              containerPort: 8443
             - name: management
               containerPort: 8081
           env:
+            # mTLS + token vinculado ao certificado (Manual de Segurança do SFN, vol. II, seções 2 e 6)
+            - name: SPRING_PROFILES_ACTIVE
+              value: mtls
             - name: ACTUATOR_USER
               valueFrom:
                 secretKeyRef:
@@ -109,6 +112,9 @@ spec:
             - name: jwt-public-key
               mountPath: /etc/pix-api/jwt
               readOnly: true
+            - name: tls
+              mountPath: /etc/pix-api/tls
+              readOnly: true
       volumes:
         - name: tmp              # único diretório gravável (rootfs é somente leitura)
           emptyDir:
@@ -117,3 +123,7 @@ spec:
           secret:
             secretName: pix-api-jwt
             defaultMode: 0444
+        - name: tls              # certificado do servidor + CA dos clientes (scripts/mtls-dev-certs.sh / cert-manager)
+          secret:
+            secretName: pix-api-tls
+            defaultMode: 0440

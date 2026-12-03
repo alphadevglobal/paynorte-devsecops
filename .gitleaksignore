@@ -1,0 +1,6 @@
+# Falsos positivos revisados (um por linha: commit:arquivo:regra:linha). Cada entrada precisa
+# de justificativa e passa por revisão no PR, como qualquer exceção de segurança.
+#
+# 2026-12-03 - "--from-file=tls.key=pix-api.key" é o NOME do arquivo do certificado de
+# laboratório passado ao kubectl, não um valor de chave. Linha reescrita no commit seguinte.
+1ae37fe66bf458f9d8b8ce4c3d3663e29ec8066c:scripts/mtls-dev-certs.sh:generic-api-key:45

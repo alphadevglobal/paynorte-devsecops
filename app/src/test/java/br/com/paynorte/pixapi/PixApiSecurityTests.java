@@ -184,4 +184,22 @@ class PixApiSecurityTests {
         // outro cliente autenticado não é afetado
         assertThat(get(port, "/api/v1/pix/keys/12345678909", validToken("legit-client"), false).statusCode()).isEqualTo(200);
     }
+    // ---------- Swagger / OpenAPI ----------
+    @Test
+    void apiDocsRequireCredentialAndLiveOnlyOnManagementPort() throws Exception {
+        assertThat(get(managementPort, "/actuator/openapi", null, false).statusCode()).isEqualTo(401);
+        assertThat(get(managementPort, "/actuator/swagger-ui", null, false).statusCode()).isEqualTo(401);
+        assertThat(get(port, "/v3/api-docs", null, false).statusCode()).isIn(401, 403, 404);
+        assertThat(get(port, "/swagger-ui/index.html", null, false).statusCode()).isIn(401, 403, 404);
+        HttpResponse<String> docs = get(managementPort, "/actuator/openapi", null, true);
+        assertThat(docs.statusCode()).isEqualTo(200);
+        assertThat(docs.body()).contains("/api/v1/pix/keys/{key}").contains("mutualTLS").doesNotContain("/actuator/");
+    }
+
+    @Test
+    void swaggerUiIsReadOnly() throws Exception {
+        HttpResponse<String> cfg = get(managementPort, "/actuator/swagger-ui/swagger-config", null, true);
+        assertThat(cfg.statusCode()).isEqualTo(200);
+        assertThat(cfg.body()).contains("\"supportedSubmitMethods\":[]");
+    }
 }

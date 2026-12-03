@@ -5,13 +5,16 @@
 # é trocado em tempo de execução, num arquivo temporário fora do workspace (o token tem
 # validade curta e não vai para o artefato publicado). Testado: o replacer e a substituição
 # de variável de ambiente do ZAP não injetavam o cabeçalho; o cabeçalho na semente injeta.
+#
+# mTLS: o ZAP apresenta o certificado de cliente "zap-scanner" (PKCS#12, opções -config
+# certificate.* na linha de comando) e o token é vinculado a esse certificado (cnf.x5t#S256).
 env:
   contexts:
     - name: pix-api
       urls:
-        - http://localhost:8080
+        - https://localhost:8443
       includePaths:
-        - http://localhost:8080/api/.*
+        - https://localhost:8443/api/.*
   parameters:
     failOnError: true
     progressToStdout: true
@@ -20,11 +23,11 @@ jobs:
   # Sementes autenticadas: chave existente (CPF e e-mail) e chave inexistente
   - type: requestor
     requests:
-      - url: http://localhost:8080/api/v1/pix/keys/12345678909
+      - url: https://localhost:8443/api/v1/pix/keys/12345678909
         headers: ["Authorization: Bearer __ZAP_TOKEN__"]
-      - url: http://localhost:8080/api/v1/pix/keys/maria.souza@example.com
+      - url: https://localhost:8443/api/v1/pix/keys/maria.souza@example.com
         headers: ["Authorization: Bearer __ZAP_TOKEN__"]
-      - url: http://localhost:8080/api/v1/pix/keys/00000000000
+      - url: https://localhost:8443/api/v1/pix/keys/00000000000
         headers: ["Authorization: Bearer __ZAP_TOKEN__"]
 
   - type: passiveScan-wait

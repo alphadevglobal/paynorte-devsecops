@@ -5,7 +5,7 @@ SHELL        := /bin/bash
 export JAVA_HOME ?= /opt/homebrew/opt/openjdk@21
 CLUSTER      ?= paynorte
 IMAGE        ?= pix-api
-TAG          ?= 1.1.0
+TAG          ?= 1.2.0
 
 .PHONY: help
 help: ## Lista os alvos
@@ -68,12 +68,13 @@ policies: ## Instala Kyverno e aplica as políticas de admissão
 	  --set cleanupController.enabled=false --set reportsController.enabled=false
 	kubectl apply -f k8s/policies/kyverno/
 
-secret: ## Cria os Secrets (Actuator e chave pública JWT), fora do Git
+secret: ## Cria os Secrets (Actuator, chave pública JWT e certificados mTLS), fora do Git
 	./scripts/create-local-secret.sh
 	./scripts/jwt-dev-keys.sh
+	./scripts/mtls-dev-certs.sh
 
-token: ## Emite um JWT de teste para a API: make token CLIENT=psp-demo
-	@./scripts/issue-token.sh $${CLIENT:-psp-demo}
+token: ## Emite um JWT vinculado ao certificado do cliente: make token CLIENT=psp-demo
+	@./scripts/issue-token.sh $${CLIENT:-psp-demo} pix.keys.read 300 .secrets/mtls/$${CLIENT:-psp-demo}.crt
 
 deploy: ## Carrega a imagem no kind e aplica os manifests
 	kind load docker-image $(IMAGE):$(TAG) --name $(CLUSTER)
@@ -83,18 +84,18 @@ deploy: ## Carrega a imagem no kind e aplica os manifests
 up: docker-up cluster-up policies image secret deploy ## Tudo: cluster + Kyverno + imagem + deploy
 	@echo "pix-api no ar. Rode: make verify"
 
-verify: ## Evidências: não-root, JVM, Actuator, NetworkPolicy, admissão
+verify: ## Evidências: não-root, JVM, Actuator/Swagger, mTLS, NetworkPolicy, admissão
 	./scripts/verify-k8s.sh
 
-port-forward: ## Expõe a API em http://localhost:8080
-	kubectl -n pix port-forward svc/pix-api 8080:80
+port-forward: ## API em https://localhost:8443 (mTLS) e Swagger em http://localhost:8081/actuator/swagger-ui
+	kubectl -n pix port-forward svc/pix-api 8443:443 & kubectl -n pix port-forward deploy/pix-api 8081:8081
 
 argocd: ## (Opcional) Instala ArgoCD e cria a Application GitOps
 	kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
 	kubectl apply -n argocd --server-side -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.3/manifests/install.yaml
 	kubectl -n argocd rollout status deploy/argocd-server --timeout=300s
 	kubectl apply -f k8s/argocd/project.yaml -f k8s/argocd/application.yaml
-	@echo "UI: kubectl -n argocd port-forward svc/argocd-server 8443:443  (usuário admin)"
+	@echo "UI: kubectl -n argocd port-forward svc/argocd-server 9443:443  (usuário admin)"
 
 down: ## Remove o cluster kind
 	kind delete cluster --name $(CLUSTER)
