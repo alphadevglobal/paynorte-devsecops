@@ -98,7 +98,7 @@
                       "data_source": "logs",
                       "name": "q",
                       "search": {
-                        "query": "source:waf @action:BLOCK"
+                        "query": "@aws.awslogs.logGroup:aws-waf-logs-* @action:BLOCK"
                       },
                       "indexes": [
                         "*"
@@ -108,7 +108,7 @@
                       },
                       "group_by": [
                         {
-                          "facet": "@ruleGroupList.terminatingRule.ruleId",
+                          "facet": "@waf.rule",
                           "limit": 10,
                           "sort": {
                             "aggregation": "count",
@@ -209,7 +209,7 @@
                       "data_source": "logs",
                       "name": "q",
                       "search": {
-                        "query": "source:waf @action:BLOCK"
+                        "query": "@aws.awslogs.logGroup:aws-waf-logs-* @action:BLOCK"
                       },
                       "indexes": [
                         "*"
@@ -255,7 +255,7 @@
                       "data_source": "logs",
                       "name": "q",
                       "search": {
-                        "query": "source:waf @action:BLOCK"
+                        "query": "@aws.awslogs.logGroup:aws-waf-logs-* @action:BLOCK"
                       },
                       "indexes": [
                         "*"

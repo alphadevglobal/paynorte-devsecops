@@ -1,4 +1,6 @@
-# Runbook — bots e enumeração de chaves na API Pix
+# PB-01 · Runbook — bots e enumeração de chaves na API Pix
+
+**Cenário C1** da [matriz de cenários](resposta-incidentes/README.md).
 
 **Gatilhos:** alarmes do WAF (`*-rate-key-lookup-*`, `*-rate-global-ip`, `*-block-attack-tools-ua`,
 `*-http-client-tools-ua`), monitores Datadog "[Pix] Enumeração de chaves por cliente" e

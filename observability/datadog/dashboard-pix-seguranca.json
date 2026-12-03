@@ -176,7 +176,7 @@
                 "data_source": "logs",
                 "name": "q",
                 "search": {
-                  "query": "source:waf @action:BLOCK"
+                  "query": "@aws.awslogs.logGroup:aws-waf-logs-* @action:BLOCK"
                 },
                 "indexes": [
                   "*"
@@ -217,7 +217,7 @@
                 "data_source": "logs",
                 "name": "q",
                 "search": {
-                  "query": "source:waf @action:BLOCK"
+                  "query": "@aws.awslogs.logGroup:aws-waf-logs-* @action:BLOCK"
                 },
                 "indexes": [
                   "*"

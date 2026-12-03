@@ -28,7 +28,7 @@ reproduzível fora da AWS.
 | `infra/aws/terraform/lab` | **Laboratório aplicado**: EC2 com k3s + **ArgoCD**, sem porta de entrada (acesso só por SSM), ALB **interno** com mTLS + WAF | 2, 4, 5 |
 | `infra/aws/terraform/datadog` | **Datadog como código**: forwarder (versão fixa, chave no Secrets Manager), integração AWS por role, monitores, dashboard | 5, 6 |
 | `observability/datadog` | Dashboard e **notebook de investigação** (sumário executivo, linha do tempo, IoCs, operações, sistemas afetados, plano de ação) | 5, 6 |
-| `docs/` | Guia IAM, evidências de auditoria, **conformidade com o Manual de Segurança do SFN (Pix)**, runbook de incidente, roteiro da demo, arquitetura | 1, 5, 6 |
+| `docs/` | Guia IAM, evidências de auditoria, **conformidade com o Manual de Segurança do SFN (Pix)**, **resposta a incidentes** (plano, matriz de cenários, playbooks), **backup e RTO/RPO**, acesso ao laboratório, tour pelo console AWS, roteiro da demo, arquitetura | 1, 5, 6 |
 | `presentation/build/` | Gerador dos diagramas de arquitetura (`docs/*.svg` e `*.png`) | — |
 
 ## Rodar localmente (macOS)

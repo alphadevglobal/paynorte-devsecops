@@ -52,6 +52,7 @@ _Saber onde estamos, conter a API Pix e bloquear o crítico em código novo_
 | 16 | Containers e Kubernetes | Golden images (distroless/JRE) e templates de Dockerfile e de JVM | S2–S4 | Plataforma | Imagens base aprovadas no ECR | — |
 | 17 | Aplicações Java | Onda 1: corrigir CVEs críticas da API Pix e serviços expostos | S2–S5 | Squads + DevSecOps | Onda 1 sem CRÍTICA em produção | 14, D4 |
 | 18 | Evidências e auditoria | Matriz controles × evidências validada com Compliance | S3–S4 | DevSecOps + Compliance | Matriz aprovada | D5 |
+| 35 | Pessoas e governança | Plano de resposta a incidentes, matriz de cenários e playbooks validados por Compliance e aprovados pela diretoria | S2–S4 | DevSecOps + Compliance | Plano aprovado (relatório anual com data-base 31/12) | — |
 
 ### Fase 2 (D31–D60) — Endurecimento
 
@@ -69,6 +70,8 @@ _Remover acessos permanentes, endurecer containers e levar as correções Java p
 | 26 | Identidade e acesso | Chaves e certificados da operação Pix em HSM (CloudHSM ou HSM do provedor de PKI) — Manual 1.1c, prazo 08/03/2027 | S6–S10 | DevSecOps + SRE | Nenhuma chave privada Pix em disco | D8 |
 | 27 | Evidências e auditoria | SOC 24x7 recebendo GuardDuty, Security Hub, WAF e Datadog; plano de resposta integrado ao runbook — Manual 1.1d, prazo 08/03/2027 | S6–S10 | Segurança + fornecedor SOC | Alertas críticos com triagem 24x7 | D8 |
 | 28 | Pessoas e governança | Security champions por squad; treinamento de secure coding e dos gates | S6–S9 | DevSecOps | 1 champion por squad | — |
+| 36 | Containers e Kubernetes | Detecção em runtime no EKS: Falco + GuardDuty Runtime Monitoring, alertas no SOC; avaliar CNAPP comercial (ex.: Upwind) junto com o SOC 24x7 | S6–S9 | DevSecOps + SRE | Alerta de runtime no SOC em menos de 2 min | 35 |
+| 37 | Evidências e auditoria | Backup em produção: política da organização, Vault Lock compliance, cópia entre contas e regiões; metas de RTO/RPO aprovadas e 1º teste de restauração | S5–S9 | SRE + DevSecOps | Relatório do Backup Audit Manager + teste de restauração | — |
 
 ### Fase 3 (D61–D90) — Evidência e sustentação
 
@@ -79,7 +82,7 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 | 29 | Evidências e auditoria | Pacote de evidências automatizado (Config, Security Hub, CloudTrail, amostra de releases) | S9–S11 | DevSecOps | Pacote pronto no D80 | 18 |
 | 30 | Evidências e auditoria | Retenção regulatória: 2 anos para consultas de chave e transações, 10 anos para incidentes e varreduras em WORM (Manual 7.4) | S9–S10 | SRE | Política de retenção aplicada e evidenciada | 18 |
 | 31 | Evidências e auditoria | Pré-auditoria (auditoria interna simulada) e correção de gaps | S11–S12 | Compliance + DevSecOps | Gaps fechados | 29 |
-| 32 | API Pix / WAF | Tabletop de incidente da API Pix (bots/enumeração) | S10–S10 | SRE + Segurança | Registro do exercício | 9 |
+| 32 | API Pix / WAF | Tabletops dos cenários da matriz (começa por bots/enumeração, C1) | S10–S10 | SRE + Segurança | Registro dos exercícios | 9 |
 | 33 | Pessoas e governança | Painel de KPIs para diretoria; rito semanal de vulnerabilidades | S9–S13 | DevSecOps | Rito instalado | — |
 | 34 | Pessoas e governança | Congelamento de mudanças estruturais e auditoria | S13–S13 | Diretor | Auditoria | 31 |
 
@@ -170,7 +173,8 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 | Cliente forte na API Pix (Manual vol. II, seção 6) | mTLS com TLS 1.3/1.2 e token vinculado ao certificado (RFC 8705): token roubado usado com outro certificado válido é recusado | 7 testes com TLS real no build; make verify seção 6; DAST passando pelo mTLS |
 | Teste dinâmico e qualidade | OWASP ZAP autenticado contra a API (52 consultas, 0 alerta alto); quality gate com cobertura ≥ 80% | Jobs 7 e 8 obrigatórios no PR |
 | API Pix na AWS sem porta aberta (Manual, seções 2 e 6) | ALB interno com mTLS + WAF: curl barrado (403), sem certificado recusado, token roubado com outro certificado (401), cliente legítimo (200 mascarado) | Teste pelo túnel SSM; ArgoCD Synced/Healthy com imagem por digest assinada |
-| Detecção como código | Integração AWS, forwarder com mascaramento de CPF/CNPJ, agente no cluster, 5 monitores, dashboard e notebook de investigação | terraform plan sem diferenças |
+| Detecção como código | Integração AWS, forwarder com mascaramento de CPF/CNPJ, pipeline que normaliza logs do WAF, agente e Falco no cluster, 6 monitores, dashboard e notebook de investigação | terraform plan sem diferenças; evento sintético do Falco chega ao Datadog (scripts/lab-falco.sh teste) |
+| Backup como código | AWS Backup: cofre com KMS, plano diário (nó e trust store do mTLS), recovery point sob demanda | Console do AWS Backup; terraform plan sem diferenças |
 
 ## Lições do ambiente real
 
@@ -184,3 +188,4 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 | Security Hub com padrões INCOMPLETE | Padrões ativados antes do gravador do Config | Dependência explícita no Terraform | Instalação reproduzível em qualquer conta |
 | Cliente legítimo recebia 401 atrás do ALB | ALB mantém '+' literal no certificado repassado; o decodificador trocava por espaço | Preservar '+' e ler só o corpo base64; teste no formato real do ALB | mTLS validado de ponta a ponta |
 | Forwarder de logs não subia na conta nova | Limite de 10 execuções de Lambda; reservar concorrência violava o mínimo livre | Forwarder sem concorrência reservada | Logs do WAF e da VPC no Datadog |
+| Painel do WAF sem dados no Datadog | Logs chegam como source:cloudwatch; User-Agent dentro do array de cabeçalhos | Pipeline de logs como código extrai IP, User-Agent e regra | Investigação por IP e UA em segundos |
