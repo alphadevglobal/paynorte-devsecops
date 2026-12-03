@@ -1,0 +1,62 @@
+# Overlay do laboratório na AWS (k3s numa EC2 sem portas abertas, atrás de ALB interno com
+# mTLS + WAF). Sincronizado pelo ArgoCD a partir da branch main: promover versão = PR que
+# troca o digest abaixo. Imagem por DIGEST (imutável), a mesma assinada com cosign no CI.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - service-management.yaml
+images:
+  - name: pix-api
+    newName: ghcr.io/alphadevglobal/pix-api
+    digest: sha256:46df41b7236dcefa0e366052ea01652de9fed39da9a6e9a2ce8fe918286daaf6  # sha-f5eaea2e53d8 (1.2.0, cosign verificado)
+patches:
+  - target:
+      kind: Deployment
+      name: pix-api
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+      # Datadog Agent coleta os logs (JSON ECS) com service/source corretos
+      - op: add
+        path: /spec/template/metadata/annotations
+        value:
+          ad.datadoghq.com/pix-api.logs: '[{"source":"java","service":"pix-api"}]'
+      # O ALB valida o mTLS (modo verify, trust store com a CA PayNorte) e repassa o
+      # certificado neste cabeçalho; só o ALB alcança o pod (NetworkPolicy + Security Group).
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: MTLS_TRUSTED_HEADER
+          value: X-Amzn-Mtls-Clientcert-Leaf
+  - target:
+      kind: Service
+      name: pix-api
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/externalTrafficPolicy
+        value: Local          # preserva o IP de origem (ALB) para a NetworkPolicy
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30443
+  - target:
+      kind: NetworkPolicy
+      name: pix-api-ingress
+    patch: |-
+      # Entrada vinda da VPC do laboratório (ALB interno e health check). O Security Group
+      # da instância só aceita o Security Group do ALB.
+      - op: add
+        path: /spec/ingress/-
+        value:
+          from:
+            - ipBlock:
+                cidr: 10.40.0.0/16
+          ports:
+            - protocol: TCP
+              port: 8443
+            - protocol: TCP
+              port: 8081
