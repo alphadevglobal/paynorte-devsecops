@@ -1,0 +1,416 @@
+{
+  "data": {
+    "type": "notebooks",
+    "attributes": {
+      "name": "Investigação: enumeração de chaves Pix (modelo)",
+      "status": "published",
+      "time": {
+        "live_span": "1d"
+      },
+      "cells": [
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
+              "text": "# Investigação: enumeração de chaves Pix\n\n**Modelo de notebook** para incidentes de varredura da base de chaves (cenário simulado PayNorte). Duplicar por incidente e preencher os campos `[preencher]`. Período: ajustar o seletor de tempo do notebook para a janela do incidente.\n\n| Campo | Valor |\n|---|---|\n| ID do incidente | [preencher] |\n| Severidade | [SEV1/SEV2/SEV3] |\n| Responsável (IC) | [preencher] |\n| Abertura (UTC) | [preencher] |\n| Status | Em investigação |"
+            }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
+              "text": "## 1. Sumário executivo\n\n- **O que aconteceu:** [ex.: cliente `psp-x` consultou N chaves inexistentes em M minutos, padrão de varredura]\n- **Impacto:** [dados expostos? as respostas são mascaradas (vol. II, 6.5a); quantas chaves existentes foram confirmadas]\n- **Contenção:** [ex.: WAF `http-client-tools-ua` em block às HH:MM; certificado do cliente revogado às HH:MM]\n- **Situação atual:** [contido / em monitoramento]\n- **Próxima atualização:** [HH:MM UTC]"
+            }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
+              "text": "## 2. Linha do tempo (UTC)\n\nPrimeiro evento, detecção, contenção e recuperação. Os gráficos abaixo ancoram os horários."
+            }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "timeseries",
+              "title": "Consultas por resultado (FOUND x NOT_FOUND x RATE_LIMITED)",
+              "show_legend": true,
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "logs",
+                      "name": "q",
+                      "search": {
+                        "query": "service:pix-api @event:pix.key.lookup"
+                      },
+                      "indexes": [
+                        "*"
+                      ],
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "group_by": [
+                        {
+                          "facet": "@outcome",
+                          "limit": 10,
+                          "sort": {
+                            "aggregation": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q"
+                    }
+                  ],
+                  "display_type": "bars"
+                }
+              ]
+            },
+            "graph_size": "m",
+            "time": null
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "timeseries",
+              "title": "Bloqueios do WAF por regra",
+              "show_legend": true,
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "queries": [
+                    {
+                      "data_source": "logs",
+                      "name": "q",
+                      "search": {
+                        "query": "source:waf @action:BLOCK"
+                      },
+                      "indexes": [
+                        "*"
+                      ],
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "group_by": [
+                        {
+                          "facet": "@ruleGroupList.terminatingRule.ruleId",
+                          "limit": 10,
+                          "sort": {
+                            "aggregation": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q"
+                    }
+                  ],
+                  "display_type": "bars"
+                }
+              ]
+            },
+            "graph_size": "m",
+            "time": null
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
+              "text": "| Horário (UTC) | Evento | Fonte |\n|---|---|---|\n| [hh:mm] | Primeiro pico de NOT_FOUND | pix-api (auditoria) |\n| [hh:mm] | Monitor \"Enumeração de chaves por cliente\" disparou | Datadog |\n| [hh:mm] | WAF: clientes HTTP genéricos em block | PR #[n] (Terraform) |\n| [hh:mm] | Certificado do cliente revogado / token invalidado | PKI / IdP |\n| [hh:mm] | Volume normalizado | dashboard |"
+            }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
+              "text": "## 3. Indicadores de comprometimento (IoCs)\n\nCredenciais (client_id + certificado), origens e ferramentas. Cada IoC confirmado vai para o IP set de bloqueio emergencial do WAF e para a lista de revogação."
+            }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "toplist",
+              "title": "Clientes com mais consultas a chaves inexistentes",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    {
+                      "data_source": "logs",
+                      "name": "q",
+                      "search": {
+                        "query": "service:pix-api @event:pix.key.lookup @outcome:NOT_FOUND"
+                      },
+                      "indexes": [
+                        "*"
+                      ],
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "group_by": [
+                        {
+                          "facet": "@client_id",
+                          "limit": 10,
+                          "sort": {
+                            "aggregation": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q"
+                    }
+                  ]
+                }
+              ]
+            },
+            "graph_size": "m",
+            "time": null
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "toplist",
+              "title": "IPs de origem bloqueados no WAF",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    {
+                      "data_source": "logs",
+                      "name": "q",
+                      "search": {
+                        "query": "source:waf @action:BLOCK"
+                      },
+                      "indexes": [
+                        "*"
+                      ],
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "group_by": [
+                        {
+                          "facet": "@network.client.ip",
+                          "limit": 10,
+                          "sort": {
+                            "aggregation": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q"
+                    }
+                  ]
+                }
+              ]
+            },
+            "graph_size": "m",
+            "time": null
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "toplist",
+              "title": "User-Agents bloqueados no WAF",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    {
+                      "data_source": "logs",
+                      "name": "q",
+                      "search": {
+                        "query": "source:waf @action:BLOCK"
+                      },
+                      "indexes": [
+                        "*"
+                      ],
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "group_by": [
+                        {
+                          "facet": "@http.useragent",
+                          "limit": 10,
+                          "sort": {
+                            "aggregation": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q"
+                    }
+                  ]
+                }
+              ]
+            },
+            "graph_size": "m",
+            "time": null
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
+              "text": "| Tipo | Valor | Primeira vez (UTC) | Ação |\n|---|---|---|---|\n| client_id | [preencher] | | revogar credencial |\n| thumbprint do certificado (x5t#S256) | [preencher] | | revogar certificado |\n| IP | [preencher] | | IP set de emergência |\n| User-Agent | [preencher] | | regra de UA |"
+            }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
+              "text": "## 4. Operações financeiras e dados consultados\n\nA consulta de chave não movimenta dinheiro, mas habilita fraude (engenharia social com nome/banco do recebedor). Quantificar **chaves existentes confirmadas** pelo atacante: são elas que viram base para golpe. As respostas expõem só dados mascarados; a auditoria guarda o **hash** da chave, nunca a chave."
+            }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "toplist",
+              "title": "Chaves confirmadas (FOUND) por cliente suspeito",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    {
+                      "data_source": "logs",
+                      "name": "q",
+                      "search": {
+                        "query": "service:pix-api @event:pix.key.lookup @outcome:FOUND"
+                      },
+                      "indexes": [
+                        "*"
+                      ],
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "group_by": [
+                        {
+                          "facet": "@client_id",
+                          "limit": 10,
+                          "sort": {
+                            "aggregation": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q"
+                    }
+                  ]
+                }
+              ]
+            },
+            "graph_size": "m",
+            "time": null
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "log_stream",
+              "title": "Trilha de auditoria (sem PII)",
+              "query": "service:pix-api @event:pix.key.lookup",
+              "indexes": [],
+              "columns": [
+                "@client_id",
+                "@key_type",
+                "@key_hash",
+                "@outcome"
+              ],
+              "sort": {
+                "column": "time",
+                "order": "asc"
+              }
+            },
+            "graph_size": "l",
+            "time": null
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
+              "text": "## 5. Sistemas afetados\n\n| Sistema | Afetado? | Evidência |\n|---|---|---|\n| API Pix (consulta de chaves) | [sim/não] | dashboard \"PayNorte · API Pix · Segurança\" |\n| Base interna de chaves (DICT local) | [sim/não] | volume de leitura |\n| Provedor de identidade (tokens) | [sim/não] | emissões para o client_id |\n| PKI / certificados de cliente | [sim/não] | recusas de mTLS |\n| ALB / WAF | [sim/não] | métricas e logs do WAF |"
+            }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
+              "text": "## 6. Contenção executada\n\n- [ ] WAF: `http_client_ua_action = \"block\"` (PR de uma linha, aplicado pelo pipeline)\n- [ ] WAF: IPs confirmados no IP set `emergency-block`\n- [ ] Revogar o certificado de cliente e o `client_id` no provedor de identidade\n- [ ] Reduzir temporariamente a capacidade do token bucket do cliente\n- [ ] Preservar evidências: exportar logs do período para o bucket WORM (retenção de 10 anos para incidente, Manual de Segurança do SFN vol. II, 7.4b)"
+            }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
+              "text": "## 7. Plano de ação\n\n| # | Ação | Dono | Prazo | Status |\n|---|---|---|---|---|\n| 1 | Causa raiz: como o atacante obteve credencial e certificado válidos | Segurança | D+2 | |\n| 2 | Rotação de credenciais e certificados do cliente afetado | Plataforma | D+1 | |\n| 3 | Ajustar limiares de detecção com base no incidente | SOC | D+5 | |\n| 4 | Teste de regressão: o cenário entra no DAST/verify | DevSecOps | D+10 | |\n| 5 | Lições aprendidas e atualização do runbook | IC | D+10 | |"
+            }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
+              "text": "## 8. Comunicação e obrigações\n\n- **Interna:** diretoria e jurídico/compliance desde a classificação SEV1/SEV2.\n- **Titulares e ANPD:** se houver risco ou dano relevante a titulares, comunicação em até 3 dias úteis (Resolução CD/ANPD nº 15/2024). Avaliação pelo DPO.\n- **Banco Central:** conforme a política de segurança cibernética e o plano de resposta a incidentes da instituição (Res. BCB 85/2021); Compliance confirma prazos e canais vigentes.\n- **Registro:** este notebook, os logs exportados e os PRs de contenção compõem a evidência do incidente."
+            }
+          }
+        }
+      ]
+    }
+  }
+}

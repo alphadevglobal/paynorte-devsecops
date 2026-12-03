@@ -25,10 +25,13 @@ resource "aws_iam_role_policy" "secrets" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Sid      = "ReadLabSecretsOnly"
-      Effect   = "Allow"
-      Action   = ["secretsmanager:GetSecretValue"]
-      Resource = "arn:aws:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:${var.secrets_prefix}/*"
+      Sid    = "ReadLabSecretsOnly"
+      Effect = "Allow"
+      Action = ["secretsmanager:GetSecretValue"]
+      Resource = [
+        "arn:aws:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:${var.secrets_prefix}/*",
+        "arn:aws:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:paynorte/datadog/api-key-*",
+      ]
     }]
   })
 }
@@ -122,11 +125,13 @@ resource "aws_instance" "node" {
   monitoring                  = true
   user_data_replace_on_change = true
   user_data = templatefile("${path.module}/bootstrap.sh.tftpl", {
-    region         = var.region
-    k3s_version    = var.k3s_version
-    argocd_version = var.argocd_version
-    git_repo_url   = var.git_repo_url
-    secrets_prefix = var.secrets_prefix
+    region           = var.region
+    k3s_version      = var.k3s_version
+    argocd_version   = var.argocd_version
+    git_repo_url     = var.git_repo_url
+    secrets_prefix   = var.secrets_prefix
+    dd_site          = var.dd_site
+    dd_chart_version = var.dd_chart_version
   })
 
   metadata_options {

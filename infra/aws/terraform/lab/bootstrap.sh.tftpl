@@ -10,6 +10,8 @@ K3S_VERSION="${k3s_version}"
 ARGOCD_VERSION="${argocd_version}"
 REPO="${git_repo_url}"
 PREFIX="${secrets_prefix}"
+DD_SITE="${dd_site}"
+DD_CHART="${dd_chart_version}"
 K="/usr/local/bin/k3s kubectl"
 
 dnf install -y -q jq
@@ -65,3 +67,58 @@ $K -n argocd rollout status deploy/argocd-repo-server --timeout=600s
 raw=$(printf '%s' "$REPO" | sed -E 's#https://github.com/([^/]+)/([^/.]+)(\.git)?#https://raw.githubusercontent.com/\1/\2/main#')
 $K apply -f "$raw/k8s/argocd/project.yaml" -f "$raw/k8s/argocd/application-aws.yaml"
 echo "== ArgoCD sincronizando k8s/overlays/aws"
+
+# ---------- Datadog Agent (opcional: só se a chave existir no Secrets Manager) ----------
+# Script fica no nó para ser reexecutado via SSM quando a conta Datadog for criada depois
+# (scripts/lab-datadog.sh). Logs de auditoria da API sem PII (chave em hash, dados mascarados).
+cat > /usr/local/bin/paynorte-datadog.sh <<EOS
+#!/bin/bash
+set -euo pipefail
+K="/usr/local/bin/k3s kubectl"
+key=\$(aws secretsmanager get-secret-value --region "$REGION" --secret-id paynorte/datadog/api-key --query SecretString --output text 2>/dev/null || true)
+[ -n "\$key" ] || { echo "sem chave do Datadog; nada a fazer"; exit 0; }
+\$K create namespace datadog --dry-run=client -o yaml | \$K apply -f -
+\$K -n datadog create secret generic datadog-secret --from-literal=api-key="\$key" --dry-run=client -o yaml | \$K apply -f -
+cat <<YAML | \$K apply -f -
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: {name: plataforma, namespace: argocd}
+spec:
+  description: Agentes de plataforma (observabilidade)
+  sourceRepos: ["https://helm.datadoghq.com"]
+  destinations: [{server: "https://kubernetes.default.svc", namespace: datadog}]
+  clusterResourceWhitelist: [{group: "rbac.authorization.k8s.io", kind: "*"}, {group: "admissionregistration.k8s.io", kind: "*"}, {group: "apiextensions.k8s.io", kind: "*"}]
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: datadog-agent, namespace: argocd}
+spec:
+  project: plataforma
+  source:
+    repoURL: https://helm.datadoghq.com
+    chart: datadog
+    targetRevision: "$DD_CHART"
+    helm:
+      valuesObject:
+        datadog:
+          site: "$DD_SITE"
+          apiKeyExistingSecret: datadog-secret
+          clusterName: paynorte-lab
+          tags: ["env:lab", "org:paynorte"]
+          kubelet: {tlsVerify: false}
+          logs: {enabled: true, containerCollectAll: false}
+          apm: {portEnabled: false}
+          processAgent: {enabled: false}
+          env: [{name: DD_CONTAINER_EXCLUDE_LOGS, value: "kube_namespace:kube-system kube_namespace:argocd kube_namespace:datadog"}]
+        clusterAgent: {enabled: false}
+        agents:
+          containers:
+            agent: {resources: {requests: {cpu: 100m, memory: 200Mi}, limits: {memory: 300Mi}}}
+  destination: {server: "https://kubernetes.default.svc", namespace: datadog}
+  syncPolicy: {automated: {prune: true, selfHeal: true}, syncOptions: [ServerSideApply=true]}
+YAML
+echo "Datadog Agent entregue ao ArgoCD"
+EOS
+chmod 700 /usr/local/bin/paynorte-datadog.sh
+/usr/local/bin/paynorte-datadog.sh || true
+echo "== bootstrap concluído"

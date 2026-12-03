@@ -1,0 +1,7 @@
+output "forwarder_arn" {
+  value = aws_cloudformation_stack.forwarder.outputs["DatadogForwarderArn"]
+}
+
+output "dashboard_url" {
+  value = datadog_dashboard_json.pix_security.url
+}

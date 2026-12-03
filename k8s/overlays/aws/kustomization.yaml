@@ -18,6 +18,11 @@ patches:
       - op: replace
         path: /spec/replicas
         value: 1
+      # Datadog Agent coleta os logs (JSON ECS) com service/source corretos
+      - op: add
+        path: /spec/template/metadata/annotations
+        value:
+          ad.datadoghq.com/pix-api.logs: '[{"source":"java","service":"pix-api"}]'
       # O ALB valida o mTLS (modo verify, trust store com a CA PayNorte) e repassa o
       # certificado neste cabeçalho; só o ALB alcança o pod (NetworkPolicy + Security Group).
       - op: add

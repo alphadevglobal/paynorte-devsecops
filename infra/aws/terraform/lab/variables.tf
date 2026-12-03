@@ -52,3 +52,15 @@ variable "secrets_prefix" {
   type        = string
   default     = "paynorte/lab"
 }
+
+variable "dd_site" {
+  description = "Site da organização Datadog"
+  type        = string
+  default     = "datadoghq.com"
+}
+
+variable "dd_chart_version" {
+  description = "Versão fixa do Helm chart do Datadog"
+  type        = string
+  default     = "3.276.0"
+}
