@@ -169,6 +169,8 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 | Mudança só por PR com gates | main protegida (6 checks obrigatórios, sem bypass); PR com Log4Shell BLOCKED; imagem assinada e verificada (cosign) | Ruleset ativo; push direto recusado (GH013) |
 | Cliente forte na API Pix (Manual vol. II, seção 6) | mTLS com TLS 1.3/1.2 e token vinculado ao certificado (RFC 8705): token roubado usado com outro certificado válido é recusado | 7 testes com TLS real no build; make verify seção 6; DAST passando pelo mTLS |
 | Teste dinâmico e qualidade | OWASP ZAP autenticado contra a API (52 consultas, 0 alerta alto); quality gate com cobertura ≥ 80% | Jobs 7 e 8 obrigatórios no PR |
+| API Pix na AWS sem porta aberta (Manual, seções 2 e 6) | ALB interno com mTLS + WAF: curl barrado (403), sem certificado recusado, token roubado com outro certificado (401), cliente legítimo (200 mascarado) | Teste pelo túnel SSM; ArgoCD Synced/Healthy com imagem por digest assinada |
+| Detecção como código | Integração AWS, forwarder com mascaramento de CPF/CNPJ, agente no cluster, 5 monitores, dashboard e notebook de investigação | terraform plan sem diferenças |
 
 ## Lições do ambiente real
 
@@ -180,3 +182,5 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 | Pipeline negado ao assumir a role da AWS | GitHub emite o sub OIDC imutável (IDs de dono e repo) | Política de confiança com IDs (diagnóstico no CloudTrail) | Proteção contra repo-jacking |
 | Região de São Paulo bloqueada nas contas | SCP de região padrão do provedor na Root (Deny é cumulativo) | OU Workloads + SCP própria; a do provedor só na conta de identidade | Residência de dados no Brasil |
 | Security Hub com padrões INCOMPLETE | Padrões ativados antes do gravador do Config | Dependência explícita no Terraform | Instalação reproduzível em qualquer conta |
+| Cliente legítimo recebia 401 atrás do ALB | ALB mantém '+' literal no certificado repassado; o decodificador trocava por espaço | Preservar '+' e ler só o corpo base64; teste no formato real do ALB | mTLS validado de ponta a ponta |
+| Forwarder de logs não subia na conta nova | Limite de 10 execuções de Lambda; reservar concorrência violava o mínimo livre | Forwarder sem concorrência reservada | Logs do WAF e da VPC no Datadog |

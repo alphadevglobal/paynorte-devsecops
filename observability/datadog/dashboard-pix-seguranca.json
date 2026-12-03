@@ -2,6 +2,7 @@
   "title": "PayNorte · API Pix · Segurança",
   "description": "Enumeração de chaves, mTLS, WAF e saúde da API. Gerenciado por Terraform (infra/aws/terraform/datadog).",
   "layout_type": "ordered",
+  "notify_list": [],
   "reflow_type": "auto",
   "template_variables": [
     {

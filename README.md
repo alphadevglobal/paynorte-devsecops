@@ -72,6 +72,12 @@ internet, acesso pelo AWS Systems Manager (Session Manager), com trilha no Cloud
 | Swagger | `scripts/lab-tunnel.sh swagger` → http://localhost:8081/actuator/swagger-ui | Credencial do Actuator (Secrets Manager), só para o time |
 | Datadog | Dashboard "PayNorte · API Pix · Segurança" e notebook de investigação | Convite na organização Datadog, papel somente leitura |
 
+Verificado no laboratório pelo túnel: `curl` com certificado e token leva **403 do WAF**; cliente
+sem certificado é recusado no handshake; token roubado usado com outro certificado válido leva
+**401**; cliente legítimo com o próprio certificado recebe **200** com dados mascarados. ArgoCD
+`Synced/Healthy` com a imagem por digest assinada; Datadog com integração AWS, logs do WAF e da
+VPC, agente no cluster, 5 monitores, dashboard e notebook, tudo aplicado por Terraform.
+
 Credenciais nunca aparecem em documento, apresentação ou chat: ficam no Secrets Manager e
 são entregues por SSO ou na hora da demo.
 
