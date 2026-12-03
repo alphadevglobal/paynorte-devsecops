@@ -8,7 +8,7 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 KEY="$ROOT/.secrets/jwt-private.pem"
-[ -f "$KEY" ] || { echo "Rode antes: scripts/jwt-dev-keys.sh" >&2; exit 1; }
+[[ -f "$KEY" ]] || { echo "Rode antes: scripts/jwt-dev-keys.sh" >&2; exit 1; }
 CLIENT=${1:-psp-demo}
 SCOPE=${2:-pix.keys.read}
 TTL=${3:-300}
@@ -19,7 +19,7 @@ NOW=$(date +%s)
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 HEADER=$(printf '{"alg":"RS256","typ":"JWT"}' | b64url)
 CNF=""
-if [ -n "$CERT" ]; then
+if [[ -n "$CERT" ]]; then
   X5T=$(openssl x509 -in "$CERT" -outform DER | openssl dgst -sha256 -binary | b64url)
   CNF=$(printf ',"cnf":{"x5t#S256":"%s"}' "$X5T")
 fi

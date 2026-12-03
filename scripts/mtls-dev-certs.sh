@@ -11,7 +11,7 @@ DAYS=${DAYS:-90}
 mkdir -p "$DIR" && chmod 700 "$DIR"
 cd "$DIR"
 
-if [ ! -f ca.key ]; then
+if [[ ! -f ca.key ]]; then
   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out ca.key 2>/dev/null
   openssl req -x509 -new -key ca.key -sha256 -days 365 -subj "/O=PayNorte Lab/CN=PayNorte Lab mTLS CA" \
     -addext "basicConstraints=critical,CA:TRUE,pathlen:0" -addext "keyUsage=critical,keyCertSign,cRLSign" -out ca.crt
@@ -20,14 +20,14 @@ fi
 
 issue() { # nome  uso  SANs
   local name=$1 usage=$2 san=${3:-}
-  [ -f "$name.crt" ] && return
+  [[ -f "$name.crt" ]] && return
   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$name.key" 2>/dev/null
   openssl req -new -key "$name.key" -subj "/O=PayNorte Lab/CN=$name" -out "$name.csr"
   {
     echo "basicConstraints=critical,CA:FALSE"
     echo "keyUsage=critical,digitalSignature,keyEncipherment"
     echo "extendedKeyUsage=$usage"
-    [ -n "$san" ] && echo "subjectAltName=$san"
+    [[ -n "$san" ]] && echo "subjectAltName=$san"
   } > "$name.ext"
   openssl x509 -req -in "$name.csr" -CA ca.crt -CAkey ca.key -CAcreateserial -days "$DAYS" -sha256 \
     -extfile "$name.ext" -out "$name.crt" 2>/dev/null
@@ -41,7 +41,10 @@ for c in "${@:-psp-demo psp-outro}"; do for n in $c; do issue "$n" clientAuth; d
 
 if command -v kubectl >/dev/null && kubectl cluster-info >/dev/null 2>&1; then
   kubectl get ns "$NS" >/dev/null 2>&1 || kubectl create ns "$NS"
+  # Secret com os arquivos (nomes de arquivo, não valores)
   kubectl -n "$NS" create secret generic pix-api-tls \
-    --from-file=tls.crt=pix-api.crt --from-file=tls.key=pix-api.key --from-file=ca.crt=ca.crt \
+    --from-file="tls.crt=$DIR/pix-api.crt" \
+    --from-file="tls.key=$DIR/pix-api.key" \
+    --from-file="ca.crt=$DIR/ca.crt" \
     --dry-run=client -o yaml | kubectl apply -f -
 fi

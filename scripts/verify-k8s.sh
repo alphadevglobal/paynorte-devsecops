@@ -29,12 +29,12 @@ kubectl -n $NS logs "$POD" | grep -o 'runtime info: [^"]*' | head -1
 
 step "5. Actuator"
 kubectl -n $NS port-forward "pod/$POD" 18081:8081 >/dev/null 2>&1 & PF=$!; sleep 3
-code=$(curl -s -o /dev/null -w '%{http_code}' localhost:18081/actuator/health/readiness); [ "$code" = 200 ] && ok "health público para probes -> $code" || bad "health -> $code"
-code=$(curl -s -o /dev/null -w '%{http_code}' localhost:18081/actuator/info);   [ "$code" = 401 ] && ok "/actuator/info sem credencial -> $code" || bad "/actuator/info -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' localhost:18081/actuator/health/readiness); [[ "$code" = 200 ]] && ok "health público para probes -> $code" || bad "health -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' localhost:18081/actuator/info);   [[ "$code" = 401 ]] && ok "/actuator/info sem credencial -> $code" || bad "/actuator/info -> $code"
 PASS=$(kubectl -n $NS get secret pix-api-actuator -o jsonpath='{.data.password}' | base64 -d)
-code=$(curl -s -o /dev/null -w '%{http_code}' -u "actuator:$PASS" localhost:18081/actuator/env); [ "$code" = 404 ] && ok "/actuator/env não exposto -> $code" || bad "/actuator/env -> $code"
-code=$(curl -s -o /dev/null -w '%{http_code}' localhost:18081/actuator/swagger-ui); [ "$code" = 401 ] && ok "Swagger sem credencial -> $code" || bad "Swagger sem credencial -> $code"
-code=$(curl -s -o /dev/null -w '%{http_code}' -u "actuator:$PASS" localhost:18081/actuator/openapi); [ "$code" = 200 ] && ok "OpenAPI com credencial (só na porta de gestão) -> $code" || bad "OpenAPI -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' -u "actuator:$PASS" localhost:18081/actuator/env); [[ "$code" = 404 ]] && ok "/actuator/env não exposto -> $code" || bad "/actuator/env -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' localhost:18081/actuator/swagger-ui); [[ "$code" = 401 ]] && ok "Swagger sem credencial -> $code" || bad "Swagger sem credencial -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' -u "actuator:$PASS" localhost:18081/actuator/openapi); [[ "$code" = 200 ]] && ok "OpenAPI com credencial (só na porta de gestão) -> $code" || bad "OpenAPI -> $code"
 kill $PF 2>/dev/null; wait $PF 2>/dev/null
 
 step "6. API: mTLS + token OAuth2 vinculado ao certificado (RFC 8705)"
@@ -47,14 +47,14 @@ URL=https://localhost:18443/api/v1/pix/keys/12345678909
 TLS=(--cacert "$M/ca.crt")
 DEMO=(--cert "$M/psp-demo.crt" --key "$M/psp-demo.key")
 OUTRO=(--cert "$M/psp-outro.crt" --key "$M/psp-outro.key")
-code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" -H "Authorization: Bearer $TOKEN" $URL); [ "$code" = 401 ] && ok "sem certificado de cliente -> $code" || bad "sem certificado -> $code"
-code=$(curl -s -o /dev/null -w '%{http_code}' --http1.1 "http://localhost:18443/api/v1/pix/keys/12345678909"); [ "$code" != 200 ] && ok "HTTP sem TLS não é servido -> $code" || bad "HTTP puro -> $code"
-code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" --tls-max 1.1 "${DEMO[@]}" $URL); [ "$code" = 000 ] && ok "TLS 1.1 recusado no handshake" || bad "TLS 1.1 -> $code"
-code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" "${DEMO[@]}" $URL); [ "$code" = 401 ] && ok "certificado sem token -> $code" || bad "sem token -> $code"
-code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" "${DEMO[@]}" -H "Authorization: Bearer $UNBOUND" $URL); [ "$code" = 401 ] && ok "token sem vínculo com certificado -> $code" || bad "token sem vínculo -> $code"
-code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" "${OUTRO[@]}" -H "Authorization: Bearer $TOKEN" $URL); [ "$code" = 401 ] && ok "token ROUBADO usado com outro certificado válido -> $code" || bad "token roubado -> $code"
-code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" "${DEMO[@]}" -H "Authorization: Bearer $NOSCOPE" $URL); [ "$code" = 403 ] && ok "token sem escopo pix.keys.read -> $code" || bad "sem escopo -> $code"
-code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" "${DEMO[@]}" -H "Authorization: Bearer $TOKEN" $URL); [ "$code" = 200 ] && ok "certificado + token vinculado -> $code (dados mascarados)" || bad "válido -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" -H "Authorization: Bearer $TOKEN" $URL); [[ "$code" = 401 ]] && ok "sem certificado de cliente -> $code" || bad "sem certificado -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' --http1.1 "http://localhost:18443/api/v1/pix/keys/12345678909"); [[ "$code" != 200 ]] && ok "HTTP sem TLS não é servido -> $code" || bad "HTTP puro -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" --tls-max 1.1 "${DEMO[@]}" $URL); [[ "$code" = 000 ]] && ok "TLS 1.1 recusado no handshake" || bad "TLS 1.1 -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" "${DEMO[@]}" $URL); [[ "$code" = 401 ]] && ok "certificado sem token -> $code" || bad "sem token -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" "${DEMO[@]}" -H "Authorization: Bearer $UNBOUND" $URL); [[ "$code" = 401 ]] && ok "token sem vínculo com certificado -> $code" || bad "token sem vínculo -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" "${OUTRO[@]}" -H "Authorization: Bearer $TOKEN" $URL); [[ "$code" = 401 ]] && ok "token ROUBADO usado com outro certificado válido -> $code" || bad "token roubado -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" "${DEMO[@]}" -H "Authorization: Bearer $NOSCOPE" $URL); [[ "$code" = 403 ]] && ok "token sem escopo pix.keys.read -> $code" || bad "sem escopo -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' "${TLS[@]}" "${DEMO[@]}" -H "Authorization: Bearer $TOKEN" $URL); [[ "$code" = 200 ]] && ok "certificado + token vinculado -> $code (dados mascarados)" || bad "válido -> $code"
 kill $PF 2>/dev/null; wait $PF 2>/dev/null
 
 step "7. NetworkPolicy (o bloqueio é da rede: quem passa chega ao TLS e é recusado pela falta de certificado)"
@@ -70,10 +70,10 @@ JSON
 )
   out=$(kubectl -n $ns run "$name" --rm -i --restart=Never --quiet --image="curlimages/curl:${CURL_TAG:-8.23.0}" \
         --overrides="$overrides" 2>/dev/null | tail -c 3)
-  if [ "$ns" = pix-clients ]; then
-    [ "$out" = 401 ] && ok "namespace autorizado ($ns) alcança a API -> HTTP $out (sem certificado)" || bad "namespace autorizado ($ns) -> '$out'"
+  if [[ "$ns" = pix-clients ]]; then
+    [[ "$out" = 401 ]] && ok "namespace autorizado ($ns) alcança a API -> HTTP $out (sem certificado)" || bad "namespace autorizado ($ns) -> '$out'"
   else
-    [ "$out" != 401 ] && [ "$out" != 200 ] && ok "namespace NÃO autorizado ($ns) -> bloqueado na rede (HTTP '$out')" || bad "namespace não autorizado ($ns) alcançou a API -> $out"
+    [[ "$out" != 401 ]] && [[ "$out" != 200 ]] && ok "namespace NÃO autorizado ($ns) -> bloqueado na rede (HTTP '$out')" || bad "namespace não autorizado ($ns) alcançou a API -> $out"
   fi
 done
 
