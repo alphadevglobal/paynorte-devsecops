@@ -9,7 +9,7 @@ resource "aws_cloudformation_stack" "forwarder" {
     DdApiKeySecretArn   = data.aws_secretsmanager_secret.dd_api.arn # chave nunca passa como parâmetro
     DdSite              = var.dd_site
     DdTags              = "env:${var.env},org:paynorte"
-    ReservedConcurrency = "5"
+    ReservedConcurrency = "" # conta nova tem limite de 10 execuções; reservar estoura o mínimo de 10 livres
     LogRetentionInDays  = "90"
     # LGPD (minimização): mascara CPF/CNPJ antes de o log sair do Brasil
     DdScrubbingRule            = "\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b|\\b\\d{2}\\.?\\d{3}\\.?\\d{3}/?\\d{4}-?\\d{2}\\b"
