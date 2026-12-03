@@ -1,0 +1,21 @@
+# GitOps no laboratório AWS: o k3s puxa k8s/overlays/aws da main. Nada é aplicado à mão.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pix-api-aws
+  namespace: argocd
+spec:
+  project: paynorte-pix
+  source:
+    repoURL: https://github.com/alphadevglobal/paynorte-devsecops.git
+    targetRevision: main
+    path: k8s/overlays/aws
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: pix
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true      # desfaz alteração manual feita direto no cluster (drift)
+    syncOptions:
+      - ServerSideApply=true

@@ -1,0 +1,67 @@
+#!/bin/bash
+# Bootstrap do nó do laboratório: k3s (binário verificado por SHA-256) + ArgoCD (versão fixa)
+# + Secrets vindos do Secrets Manager. Depois disso, tudo que roda no cluster vem do Git.
+set -euo pipefail
+exec > >(tee -a /var/log/paynorte-bootstrap.log) 2>&1
+echo "== bootstrap $(date -u +%FT%TZ)"
+
+REGION="${region}"
+K3S_VERSION="${k3s_version}"
+ARGOCD_VERSION="${argocd_version}"
+REPO="${git_repo_url}"
+PREFIX="${secrets_prefix}"
+K="/usr/local/bin/k3s kubectl"
+
+dnf install -y -q jq
+
+# ---------- k3s ----------
+if ! command -v k3s >/dev/null; then
+  ver=$(printf '%s' "$K3S_VERSION" | sed 's/+/%2B/')
+  tmp=$(mktemp -d)
+  curl -sfL --proto '=https' --tlsv1.2 -o "$tmp/k3s" "https://github.com/k3s-io/k3s/releases/download/$ver/k3s"
+  curl -sfL --proto '=https' --tlsv1.2 -o "$tmp/sha256sum-amd64.txt" "https://github.com/k3s-io/k3s/releases/download/$ver/sha256sum-amd64.txt"
+  (cd "$tmp" && grep -E ' k3s$' sha256sum-amd64.txt | sha256sum -c -)
+  install -m 0755 "$tmp/k3s" /usr/local/bin/k3s
+  curl -sfL --proto '=https' --tlsv1.2 -o "$tmp/install.sh" "https://raw.githubusercontent.com/k3s-io/k3s/$ver/install.sh"
+  INSTALL_K3S_SKIP_DOWNLOAD=true INSTALL_K3S_VERSION="$K3S_VERSION" \
+    INSTALL_K3S_EXEC="server --disable=traefik --disable=servicelb --secrets-encryption --write-kubeconfig-mode=0600" \
+    sh "$tmp/install.sh"
+fi
+until $K get nodes 2>/dev/null | grep -q ' Ready'; do sleep 5; done
+echo "== k3s pronto"
+
+# ---------- Secrets (Secrets Manager -> Kubernetes) ----------
+# Criados fora do Terraform por scripts/lab-secrets.sh: material sensível não fica no state.
+get() { aws secretsmanager get-secret-value --region "$REGION" --secret-id "$PREFIX/$1" --query SecretString --output text; }
+for i in $(seq 1 120); do get pix-api-tls >/dev/null 2>&1 && break; echo "aguardando segredos..."; sleep 30; done
+$K create namespace pix --dry-run=client -o yaml | $K apply -f -
+d=$(mktemp -d); chmod 700 "$d"
+get pix-api-tls | jq -r '."tls.crt"' > "$d/tls.crt"
+get pix-api-tls | jq -r '."tls.key"' > "$d/tls.key"
+get pix-api-tls | jq -r '."ca.crt"'  > "$d/ca.crt"
+get pix-api-jwt | jq -r '."public.pem"' > "$d/public.pem"
+get pix-api-actuator | jq -r '.username' > "$d/username"
+get pix-api-actuator | jq -r '.password' > "$d/password"
+$K -n pix create secret generic pix-api-tls --from-file=tls.crt="$d/tls.crt" --from-file=tls.key="$d/tls.key" \
+  --from-file=ca.crt="$d/ca.crt" --dry-run=client -o yaml | $K apply -f -
+$K -n pix create secret generic pix-api-jwt --from-file=public.pem="$d/public.pem" --dry-run=client -o yaml | $K apply -f -
+$K -n pix create secret generic pix-api-actuator --from-file=username="$d/username" --from-file=password="$d/password" \
+  --dry-run=client -o yaml | $K apply -f -
+shred -u "$d"/* && rmdir "$d"
+echo "== secrets criados"
+
+# ---------- ArgoCD ----------
+$K create namespace argocd --dry-run=client -o yaml | $K apply -f -
+$K apply -n argocd --server-side --force-conflicts \
+  -f "https://raw.githubusercontent.com/argoproj/argo-cd/$ARGOCD_VERSION/manifests/install.yaml"
+# economia de memória no nó único: sem Dex (SSO) e sem notificações no laboratório
+$K -n argocd scale deploy argocd-dex-server argocd-notifications-controller --replicas=0
+# UI só pela VPC (túnel SSM); nenhuma porta aberta para fora
+$K -n argocd patch svc argocd-server --type merge \
+  -p '{"spec":{"type":"NodePort","ports":[{"name":"https","port":443,"targetPort":8080,"nodePort":30090}]}}'
+$K -n argocd rollout status deploy/argocd-server --timeout=600s
+$K -n argocd rollout status deploy/argocd-repo-server --timeout=600s
+
+raw=$(printf '%s' "$REPO" | sed -E 's#https://github.com/([^/]+)/([^/.]+)(\.git)?#https://raw.githubusercontent.com/\1/\2/main#')
+$K apply -f "$raw/k8s/argocd/project.yaml" -f "$raw/k8s/argocd/application-aws.yaml"
+echo "== ArgoCD sincronizando k8s/overlays/aws"

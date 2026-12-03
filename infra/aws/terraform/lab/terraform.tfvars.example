@@ -1,0 +1,2 @@
+# Preenchido com a saída de scripts/lab-secrets.sh
+alb_certificate_arn = "arn:aws:acm:sa-east-1:<ACCOUNT_ID>:certificate/<ID>"
