@@ -384,16 +384,18 @@ jobs:
 
       - name: OWASP ZAP — scan ativo autenticado (Automation Framework)
         run: |
-          mkdir -p zap && chmod 777 zap
+          # Pasta do relatório pertence só ao usuário do ZAP (UID 1000) durante o scan; sem 777.
+          mkdir -p zap && sudo chown 1000:1000 zap
           # Plano com o token gerado num arquivo temporário FORA do workspace (não vai para o
           # artefato); o scan ativo reaproveita as requisições-semente autenticadas.
           plan="$RUNNER_TEMP/zap-plan.yaml"
           sed "s#__ZAP_TOKEN__#${ZAP_TOKEN}#g" .github/zap/dast-plan.yaml > "$plan"
           docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" -v "$plan:/zap/plan.yaml:ro" \
             ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
-            zap.sh -cmd -autorun /zap/plan.yaml \
+            zap.sh -cmd -port 8090 -autorun /zap/plan.yaml \
             || true
           rm -f "$plan"
+          sudo chown -R "$(id -u):$(id -g)" zap
 
       - name: Evidência — o scan chegou autenticado na aplicação
         run: |
