@@ -10,6 +10,10 @@ contratação de nuvem), alterada pela Resolução BCB nº 538/2025; LGPD; Resol
 15/2024 (comunicação de incidente). Na semana 1 do plano, Compliance valida este mapeamento
 contra o texto vigente de cada norma.
 
+O acervo de resposta a incidentes que a Resolução BCB nº 85/2021 pede (registro e análise de causa
+e impacto, controle dos efeitos de incidentes relevantes, cenários usados nos testes de
+continuidade) está em [`resposta-incidentes/`](resposta-incidentes/README.md).
+
 ## Seção 1.1 · Boas práticas em segurança cibernética
 
 Prazos do manual: itens a, b, e, f, g até **07/02/2027**; itens c, d até **08/03/2027**. Os
@@ -20,8 +24,8 @@ dois prazos caem dentro dos 90 dias do plano.
 | a | Separação total de homologação e produção, inclusive credenciais, certificados e tokens | Contas AWS separadas por OU (`infra/aws/terraform/org`), SCP de guarda; certificados e chaves por ambiente (`scripts/lab-secrets.sh` usa o prefixo `paynorte/lab/*`) | Lab: conta de workload isolada. Plano: contas hml/prod (dias 1–30) |
 | b | Zero Trust, menor privilégio, múltiplas aprovações, MFA para privilegiados, revisão trimestral de acessos | Identity Center com permission sets por função e sessão curta em prod (`identity-center.tf`); `main` só aceita mudança por PR com 6 checks obrigatórios (ruleset, sem bypass); MFA na conta raiz; mTLS + token vinculado ao certificado | Lab: PR obrigatório, aprovações em 0 (repositório de uma pessoa). Plano: 2 aprovações via CODEOWNERS e revisão trimestral de acessos |
 | c | Gestão de chaves e certificados com HSM ou solução equivalente | KMS com rotação para logs e ECR; certificados em Secrets Manager/ACM no laboratório | Plano: chaves de assinatura Pix em CloudHSM ou HSM do provedor de PKI (dias 31–60) |
-| d | Monitoramento com SOC 24x7 e plano de resposta a incidentes | GuardDuty, Security Hub, alarmes do WAF, monitores Datadog, runbook e notebook de investigação | Lab: detecção como código. Plano: contratar/integrar SOC 24x7 |
-| e | Governança, gestão de vulnerabilidades, pentest e simulações semestrais | Gates no pipeline (SCA, SAST, DAST, IaC), SLA por severidade (`SECURITY.md`), tabletop no runbook | Implementado no pipeline. Plano: pentest externo |
+| d | Monitoramento com SOC 24x7 e plano de resposta a incidentes | GuardDuty, Security Hub, alarmes do WAF, monitores Datadog, Falco (detecção em runtime no cluster), notebook de investigação e o acervo de resposta a incidentes (`docs/resposta-incidentes/`: plano, matriz de 6 cenários, playbooks PB-01 a PB-06) | Lab: detecção como código e playbooks. Plano: contratar/integrar SOC 24x7 |
+| e | Governança, gestão de vulnerabilidades, pentest e simulações semestrais | Gates no pipeline (SCA, SAST, DAST, IaC), SLA por severidade (`SECURITY.md`), exercícios por cenário na matriz de `docs/resposta-incidentes/` | Implementado no pipeline. Plano: pentest externo |
 | f | Riscos da cadeia de suprimentos | SBOM CycloneDX, imagem assinada (cosign) e puxada por digest, actions fixadas por SHA, versões com "quarentena" mínima | Implementado |
 | g | Conscientização (phishing, engenharia social) | Fora do escopo técnico | Plano: campanha trimestral |
 

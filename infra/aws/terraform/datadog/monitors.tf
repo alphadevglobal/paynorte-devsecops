@@ -69,6 +69,22 @@ resource "datadog_monitor" "no_healthy_target" {
   tags     = local.tags
 }
 
+# Detecção em runtime (Falco no cluster). Equivalente open source ao runtime de um CNAPP/MDR.
+resource "datadog_monitor" "falco_runtime" {
+  name     = "[Runtime] Falco: evento crítico em container"
+  type     = "log alert"
+  query    = "logs(\"source:falco @priority:(Critical OR Alert OR Emergency)\").index(\"*\").rollup(\"count\").last(\"5m\") > 0"
+  message  = <<-EOT
+    Falco detectou {{value}} evento(s) crítico(s) em container nos últimos 5 minutos.
+    1. Abrir os logs (source:falco) e identificar regra, pod, namespace e comando.
+    2. Isolar o pod sem apagá-lo (NetworkPolicy de quarentena) e coletar evidências.
+    3. Confirmar se a imagem é a assinada pelo pipeline (cosign) e reimplantar pelo ArgoCD.
+    Playbook PB-04: https://github.com/alphadevglobal/paynorte-devsecops/blob/main/docs/resposta-incidentes/pb-04-runtime-container.md
+  EOT
+  priority = 1
+  tags     = ["service:falco", "env:${var.env}", "team:seguranca", "managed-by:terraform"]
+}
+
 resource "datadog_dashboard_json" "pix_security" {
   dashboard = file("${path.module}/../../../../observability/datadog/dashboard-pix-seguranca.json")
 }

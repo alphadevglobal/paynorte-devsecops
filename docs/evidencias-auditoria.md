@@ -51,4 +51,7 @@ Compliance valida o mapeamento contra o texto vigente na semana 1 do plano.
 3. Lista de usuários/grupos/permission sets do Identity Center e prova de MFA obrigatório.
 4. Para uma amostra de releases: PR, aprovações, execução do pipeline, SBOM, assinatura e evento de deploy.
 5. Indicadores de vulnerabilidade: abertas por severidade, tempo médio de correção, exceções vigentes.
-6. Runbook de incidente da API Pix e registro do último exercício (tabletop).
+6. Plano de resposta a incidentes, matriz de cenários e playbooks (`docs/resposta-incidentes/`),
+   com o registro do último exercício de cada cenário (tabletop, drill ou teste de continuidade).
+7. Para cada incidente relevante do período: ticket, linha do tempo, post-mortem, logs preservados
+   em WORM e comprovante de comunicação (BCB/ANPD quando aplicável).
