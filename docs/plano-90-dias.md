@@ -11,7 +11,7 @@
 - Existe IdP corporativo (Entra ID ou Google Workspace) para federar o IAM Identity Center
 - A API Pix é exposta por ALB; clientes (PSPs/empresas) se autenticam com mTLS/OAuth2
 - Há orçamento para serviços nativos AWS de segurança; valores a validar no AWS Pricing Calculator
-- A auditoria cobre controles de acesso, rastreabilidade e gestão de vulnerabilidades; requisitos detalhados serão confirmados com Compliance (referência: Resolução BCB nº 85/2021)
+- A auditoria cobre controles de acesso, rastreabilidade e gestão de vulnerabilidades; referências: Resolução BCB nº 85/2021 (alterada pela 538/2025), LGPD e Manual de Segurança do SFN vol. II v6.01; Compliance confirma na semana 1
 
 ## Primeira semana — o que e por quê
 
@@ -23,6 +23,7 @@
 | D3 | Credential report: MFA obrigatório e desativar chaves ociosas | Reduz o raio de um vazamento de chave admin sem travar quem usa a chave hoje |
 | D3–D4 | WAF na API Pix em COUNT + bloquear /actuator na borda | Visibilidade do ataque em 48h sem risco de bloquear cliente; o Actuator fecha sem deploy |
 | D5 | Pipeline: gitleaks + Trivy em modo relatório em todos os repos | Mede o tamanho do problema antes de bloquear — base para priorizar as ondas |
+| D5 | Compliance valida o mapeamento regulatório (Manual do Pix vol. II, Res. BCB 85/2021 e 538/2025, ANPD 15/2024) | Os prazos do manual (07/02/2027 e 08/03/2027) caem dentro dos 90 dias; o plano precisa nascer alinhado |
 | D5–D7 | Rate limit e reputação de IP em BLOCK; diagnóstico apresentado à diretoria | Com 3–4 dias de dados os limites são calibrados no tráfego real |
 
 ## Cronograma por fase
@@ -40,15 +41,17 @@ _Saber onde estamos, conter a API Pix e bloquear o crítico em código novo_
 | 5 | API Pix / WAF | WAF na API Pix em modo COUNT (managed rules + rate-based) com logs | S1–S1 | SRE + DevSecOps | Web ACL associada ao ALB; painel de tráfego | D1, D6 |
 | 6 | Aplicações Java | Bloquear /actuator/* na borda (regra no WAF/ALB) — mitigação sem deploy | S1–S1 | SRE | Actuator inacessível pela internet | — |
 | 7 | Pipeline e supply chain | Template de pipeline com gitleaks + Trivy em modo relatório em todos os repositórios | S1–S2 | DevSecOps | Baseline de vulnerabilidades por serviço | D2 |
-| 8 | API Pix / WAF | Reputação de IP, entradas maliciosas e rate limit em BLOCK; alarmes e runbook de incidente | S2–S2 | SRE + DevSecOps | Regras em BLOCK; runbook publicado | 5 |
-| 9 | Identidade e acesso | AWS Organizations + contas dev/hml/prod; Identity Center federado ao IdP; permission sets | S2–S3 | DevSecOps + SRE | Modelo de acesso disponível | D3 |
-| 10 | Identidade e acesso | Migração piloto de 1 squad para SSO (coexistindo com o acesso antigo) | S3–S3 | DevSecOps + Squad piloto | Guia validado; ajustes de permissão | 9 |
-| 11 | Identidade e acesso | Migração das demais squads em ondas, com office hours diários | S4–S6 | DevSecOps + Tech leads | 100% dos acessos humanos via SSO + MFA | 10 |
-| 12 | Pipeline e supply chain | Gates bloqueantes para código novo: segredo e CVE CRÍTICA corrigível (dependência e imagem) | S2–S4 | DevSecOps | Checks obrigatórios nos PRs | 7 |
-| 13 | Pipeline e supply chain | OIDC Bitbucket → AWS; remover chaves AWS dos pipelines | S3–S5 | DevSecOps + SRE | Zero chave AWS em pipeline | 9 |
-| 14 | Containers e Kubernetes | Golden images (distroless/JRE) e templates de Dockerfile e de JVM | S2–S4 | Plataforma | Imagens base aprovadas no ECR | — |
-| 15 | Aplicações Java | Onda 1: corrigir CVEs críticas da API Pix e serviços expostos | S2–S5 | Squads + DevSecOps | Onda 1 sem CRÍTICA em produção | 12, D4 |
-| 16 | Evidências e auditoria | Matriz controles × evidências validada com Compliance | S3–S4 | DevSecOps + Compliance | Matriz aprovada | D5 |
+| 8 | Evidências e auditoria | Mapear o Manual de Segurança do SFN vol. II (Pix) e as resoluções BCB aos controles; Compliance valida com o texto vigente | S1–S2 | Compliance + DevSecOps | Matriz regulatória com prazos 07/02/2027 e 08/03/2027 | — |
+| 9 | API Pix / WAF | Reputação de IP, entradas maliciosas e rate limit em BLOCK; alarmes e runbook de incidente | S2–S2 | SRE + DevSecOps | Regras em BLOCK; runbook publicado | 5 |
+| 10 | API Pix / WAF | Regras próprias do WAF: ferramentas de ataque (sqlmap, nuclei…) em BLOCK; clientes HTTP genéricos (curl, python-requests) em COUNT, com alavanca BLOCK por PR de uma linha | S2–S2 | SRE + DevSecOps | Alavanca de incidente testada | 5 |
+| 11 | Identidade e acesso | AWS Organizations + contas dev/hml/prod; Identity Center federado ao IdP; permission sets | S2–S3 | DevSecOps + SRE | Modelo de acesso disponível | D3 |
+| 12 | Identidade e acesso | Migração piloto de 1 squad para SSO (coexistindo com o acesso antigo) | S3–S3 | DevSecOps + Squad piloto | Guia validado; ajustes de permissão | 11 |
+| 13 | Identidade e acesso | Migração das demais squads em ondas, com office hours diários | S4–S6 | DevSecOps + Tech leads | 100% dos acessos humanos via SSO + MFA | 12 |
+| 14 | Pipeline e supply chain | Gates bloqueantes para código novo: segredo e CVE CRÍTICA corrigível (dependência e imagem) | S2–S4 | DevSecOps | Checks obrigatórios nos PRs | 7 |
+| 15 | Pipeline e supply chain | OIDC Bitbucket → AWS; remover chaves AWS dos pipelines | S3–S5 | DevSecOps + SRE | Zero chave AWS em pipeline | 11 |
+| 16 | Containers e Kubernetes | Golden images (distroless/JRE) e templates de Dockerfile e de JVM | S2–S4 | Plataforma | Imagens base aprovadas no ECR | — |
+| 17 | Aplicações Java | Onda 1: corrigir CVEs críticas da API Pix e serviços expostos | S2–S5 | Squads + DevSecOps | Onda 1 sem CRÍTICA em produção | 14, D4 |
+| 18 | Evidências e auditoria | Matriz controles × evidências validada com Compliance | S3–S4 | DevSecOps + Compliance | Matriz aprovada | D5 |
 
 ### Fase 2 (D31–D60) — Endurecimento
 
@@ -56,13 +59,16 @@ _Remover acessos permanentes, endurecer containers e levar as correções Java p
 
 | # | Frente | Tarefa | Semanas | Dono | Entrega | Depende de |
 |---|---|---|---|---|---|---|
-| 17 | Identidade e acesso | Desativar usuários IAM admin; break-glass com aprovação (JIT, 1h); SCPs | S6–S8 | DevSecOps | Zero admin permanente em produção | 11 |
-| 18 | Pipeline e supply chain | SAST e CVE HIGH passam a bloquear; SBOM + assinatura cosign; ECR com tag imutável | S6–S8 | DevSecOps | Supply chain verificável | 12 |
-| 19 | Containers e Kubernetes | Kyverno Audit → Enforce por namespace; PSA restricted; NetworkPolicy default-deny | S6–S9 | Plataforma + DevSecOps | Admissão bloqueando pod inseguro | 14 |
-| 20 | Containers e Kubernetes | External Secrets + Secrets Manager; EKS Pod Identity | S6–S8 | Plataforma | Zero segredo em Git/variável de texto | 2 |
-| 21 | Aplicações Java | Ondas 2 e 3: imagem endurecida + JVM + Actuator protegido, via canary | S6–S11 | Squads + Plataforma | Serviços sem root e sem OOMKilled | 14, 15 |
-| 22 | API Pix / WAF | Bot Control em BLOCK nas categorias confirmadas; rate por credencial; anti-enumeração na aplicação | S5–S7 | SRE + Squad Pix | Enumeração contida | 8 |
-| 23 | Pessoas e governança | Security champions por squad; treinamento de secure coding e dos gates | S6–S9 | DevSecOps | 1 champion por squad | — |
+| 19 | Identidade e acesso | Desativar usuários IAM admin; break-glass com aprovação (JIT, 1h); SCPs | S6–S8 | DevSecOps | Zero admin permanente em produção | 13 |
+| 20 | Pipeline e supply chain | SAST e CVE HIGH passam a bloquear; SBOM + assinatura cosign; ECR com tag imutável | S6–S8 | DevSecOps | Supply chain verificável | 14 |
+| 21 | Containers e Kubernetes | Kyverno Audit → Enforce por namespace; PSA restricted; NetworkPolicy default-deny | S6–S9 | Plataforma + DevSecOps | Admissão bloqueando pod inseguro | 16 |
+| 22 | Containers e Kubernetes | External Secrets + Secrets Manager; EKS Pod Identity | S6–S8 | Plataforma | Zero segredo em Git/variável de texto | 2 |
+| 23 | Aplicações Java | Ondas 2 e 3: imagem endurecida + JVM + Actuator protegido, via canary | S6–S11 | Squads + Plataforma | Serviços sem root e sem OOMKilled | 16, 17 |
+| 24 | API Pix / WAF | Bot Control em BLOCK nas categorias confirmadas; rate por credencial; anti-enumeração na aplicação | S5–S7 | SRE + Squad Pix | Enumeração contida | 9 |
+| 25 | API Pix / WAF | mTLS obrigatório na API Pix com token vinculado ao certificado (RFC 8705) e verificação de revogação (CRL/OCSP) | S5–S8 | Squad Pix + SRE | Token roubado não funciona fora do cliente dono do certificado | 9 |
+| 26 | Identidade e acesso | Chaves e certificados da operação Pix em HSM (CloudHSM ou HSM do provedor de PKI) — Manual 1.1c, prazo 08/03/2027 | S6–S10 | DevSecOps + SRE | Nenhuma chave privada Pix em disco | D8 |
+| 27 | Evidências e auditoria | SOC 24x7 recebendo GuardDuty, Security Hub, WAF e Datadog; plano de resposta integrado ao runbook — Manual 1.1d, prazo 08/03/2027 | S6–S10 | Segurança + fornecedor SOC | Alertas críticos com triagem 24x7 | D8 |
+| 28 | Pessoas e governança | Security champions por squad; treinamento de secure coding e dos gates | S6–S9 | DevSecOps | 1 champion por squad | — |
 
 ### Fase 3 (D61–D90) — Evidência e sustentação
 
@@ -70,11 +76,12 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 
 | # | Frente | Tarefa | Semanas | Dono | Entrega | Depende de |
 |---|---|---|---|---|---|---|
-| 24 | Evidências e auditoria | Pacote de evidências automatizado (Config, Security Hub, CloudTrail, amostra de releases) | S9–S11 | DevSecOps | Pacote pronto no D80 | 16 |
-| 25 | Evidências e auditoria | Pré-auditoria (auditoria interna simulada) e correção de gaps | S11–S12 | Compliance + DevSecOps | Gaps fechados | 24 |
-| 26 | API Pix / WAF | Tabletop de incidente da API Pix (bots/enumeração) | S10–S10 | SRE + Segurança | Registro do exercício | 8 |
-| 27 | Pessoas e governança | Painel de KPIs para diretoria; rito semanal de vulnerabilidades | S9–S13 | DevSecOps | Rito instalado | — |
-| 28 | Pessoas e governança | Congelamento de mudanças estruturais e auditoria | S13–S13 | Diretor | Auditoria | 25 |
+| 29 | Evidências e auditoria | Pacote de evidências automatizado (Config, Security Hub, CloudTrail, amostra de releases) | S9–S11 | DevSecOps | Pacote pronto no D80 | 18 |
+| 30 | Evidências e auditoria | Retenção regulatória: 2 anos para consultas de chave e transações, 10 anos para incidentes e varreduras em WORM (Manual 7.4) | S9–S10 | SRE | Política de retenção aplicada e evidenciada | 18 |
+| 31 | Evidências e auditoria | Pré-auditoria (auditoria interna simulada) e correção de gaps | S11–S12 | Compliance + DevSecOps | Gaps fechados | 29 |
+| 32 | API Pix / WAF | Tabletop de incidente da API Pix (bots/enumeração) | S10–S10 | SRE + Segurança | Registro do exercício | 9 |
+| 33 | Pessoas e governança | Painel de KPIs para diretoria; rito semanal de vulnerabilidades | S9–S13 | DevSecOps | Rito instalado | — |
+| 34 | Pessoas e governança | Congelamento de mudanças estruturais e auditoria | S13–S13 | Diretor | Auditoria | 31 |
 
 ## Levando as correções Java para produção sem parar as entregas
 
@@ -100,6 +107,7 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 | R9 | Falsos positivos de SAST desacreditam o programa | Média | Médio | Modo relatório até calibrar regras; triagem pelos security champions | DevSecOps |
 | R10 | Incidente real durante a transição | Média | Alto | GuardDuty e alarmes desde a semana 1; runbook e plantão definidos | SRE |
 | R11 | Guardrails padrão do provedor conflitam com requisitos (ex.: SCP de região bloqueando sa-east-1) | Média | Alto | Inventariar SCPs/RCPs herdadas antes de aplicar; testar em conta de laboratório; OU por tipo de conta, sem remover as proteções do provedor | DevSecOps |
+| R12 | Prazos do Manual de Segurança do Pix (07/02/2027 e 08/03/2027) vencem durante o plano | Alta | Alto | Itens com prazo entram nas fases 1 e 2; HSM e SOC pedidos à diretoria na semana 3; mapeamento item a item em docs/conformidade-bcb-pix.md | DevSecOps + Compliance |
 
 ## Dependências
 
@@ -112,6 +120,7 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 | D5 | Compliance mapeando requisitos BCB/LGPD na matriz de evidências | Compliance | S3 |
 | D6 | Lista de parceiros/PSPs e faixas de IP para allowlist do WAF | Comercial / Operações | S1 |
 | D7 | 20% da capacidade das squads reservada para dívida de segurança | Diretor + POs | S1 |
+| D8 | Aprovação de HSM e de SOC 24x7 (Manual de Segurança do SFN vol. II, itens 1.1c e 1.1d) | Diretor | S3 |
 
 ## Indicadores
 
@@ -125,6 +134,7 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 | Reinícios por OOMKilled por semana | baseline | -50% | -80% |
 | Tráfego da API Pix inspecionado pelo WAF | 100% | 100% | 100% |
 | Controles com evidência automática | 40% | 75% | 100% |
+| Clientes da API Pix com mTLS e token vinculado | piloto | 100% novos | 100% |
 
 ## Trade-offs
 
@@ -142,6 +152,7 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 2. Reservar 20% da capacidade das squads por 90 dias para dívida de segurança
 3. Patrocinar a regra: a partir do D30 nada vai para produção fora do pipeline
 4. Indicar um security champion por squad
+5. Aprovar HSM e SOC 24x7 (itens 1.1c e 1.1d do Manual de Segurança do Pix, prazo 08/03/2027)
 
 ## Laboratório AWS (evidência real)
 
@@ -156,6 +167,8 @@ _Pacote de evidências, pré-auditoria e ritos que se sustentam sem o especialis
 | Publicação sem chave | Push via OIDC com sub imutável; tag imutável, KMS e scan; ECR e Trivy: 0 CVE crítica | describe-image-scan-findings + job 6 do pipeline |
 | Infraestrutura como código rastreável | Estado versionado e com lock em S3; plan sem diferenças nos módulos org, audit e workload | terraform plan -detailed-exitcode = 0 |
 | Mudança só por PR com gates | main protegida (6 checks obrigatórios, sem bypass); PR com Log4Shell BLOCKED; imagem assinada e verificada (cosign) | Ruleset ativo; push direto recusado (GH013) |
+| Cliente forte na API Pix (Manual vol. II, seção 6) | mTLS com TLS 1.3/1.2 e token vinculado ao certificado (RFC 8705): token roubado usado com outro certificado válido é recusado | 7 testes com TLS real no build; make verify seção 6; DAST passando pelo mTLS |
+| Teste dinâmico e qualidade | OWASP ZAP autenticado contra a API (52 consultas, 0 alerta alto); quality gate com cobertura ≥ 80% | Jobs 7 e 8 obrigatórios no PR |
 
 ## Lições do ambiente real
 
