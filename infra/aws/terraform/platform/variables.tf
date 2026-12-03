@@ -16,7 +16,7 @@ variable "vpc_cidr" {
 variable "kubernetes_version" {
   description = "Versão em suporte padrão no EKS (confirmar com aws eks describe-cluster-versions)"
   type        = string
-  default     = "1.35"
+  default     = "1.36"
 }
 
 variable "eks_admin_role_arns" {
