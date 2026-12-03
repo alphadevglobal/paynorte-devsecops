@@ -33,7 +33,6 @@ sbom-*.json
 
 # Build da apresentação
 presentation/build/node_modules/
-presentation/build/package-lock.json
 
 # Ferramentas locais de geração dos slides
 presentation/build/build-deck.js
