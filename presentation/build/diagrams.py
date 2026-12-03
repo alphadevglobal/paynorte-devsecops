@@ -2,8 +2,8 @@
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-INK, TEAL, DEEP, MINT, MIST = "#0F1F22", "#0E7C72", "#0F4C4A", "#2BB5A3", "#EAF3F1"
-CORAL, AMBER, SLATE, GRAY, WHITE = "#E4572E", "#F2A541", "#3D5A80", "#5F6F73", "#FFFFFF"
+INK, TEAL, DEEP, MINT, MIST = "#14152B", "#4C5BD4", "#23264F", "#7C8CF8", "#EEF0F8"
+CORAL, AMBER, SLATE, GRAY, WHITE = "#E5484D", "#F2A93B", "#8E6CC9", "#5E6378", "#FFFFFF"
 FONT = "Arial, Helvetica, sans-serif"
 OUT = Path(__file__).resolve().parents[2] / "docs"
 
@@ -65,19 +65,20 @@ def pipeline():
     s.arrow(478, 215, 508, 215)
 
     # CI gates
-    s.rect(512, 120, 560, 400, fill=MIST, stroke=TEAL)
+    s.rect(512, 120, 560, 420, fill=MIST, stroke=TEAL)
     s.text(532, 156, "CI · GitHub Actions / Bitbucket Pipelines", 18, DEEP, "bold")
     chips = [
         ("1  Segredos · gitleaks", "BLOQUEIA", CORAL),
-        ("2  Build + testes de segurança", "BLOQUEIA", CORAL),
+        ("2  Build + testes (auth, mTLS)", "BLOQUEIA", CORAL),
         ("3  SAST · Semgrep", "RELATÓRIO", AMBER),
         ("4  SCA · Trivy (CVE crítica)", "BLOQUEIA", CORAL),
         ("5  IaC · Trivy config + Kyverno", "BLOQUEIA", CORAL),
-        ("6  Imagem: não-root + Trivy", "BLOQUEIA", CORAL),
-        ("7  SBOM + assinatura cosign", "EVIDÊNCIA", TEAL),
+        ("6  Imagem: não-root, SBOM, cosign", "BLOQUEIA", CORAL),
+        ("7  DAST · OWASP ZAP com mTLS", "BLOQUEIA", CORAL),
+        ("8  Qualidade · SonarQube Cloud", "BLOQUEIA", CORAL),
     ]
     for i, (label, st, c) in enumerate(chips):
-        s.chip(532, 172 + i * 48, 520, label, st, c)
+        s.chip(532, 170 + i * 45, 520, label, st, c)
 
     s.arrow(1074, 215, 1104, 215)
     s.card(1108, 140, 210, 150, "Amazon ECR", ["tag imutável", "scan on push · KMS", "push via OIDC", "(sem chave)"])
@@ -89,8 +90,8 @@ def pipeline():
     s.card(1286, 502, 274, 150, "EKS · admissão", ["PSA restricted", "Kyverno: registry,", "assinatura, limits, probes"])
 
     # Fail path
-    s.arrow(792, 522, 792, 566, CORAL)
-    s.rect(512, 570, 560, 82, fill="#FDECE7", stroke=CORAL)
+    s.arrow(792, 542, 792, 568, CORAL)
+    s.rect(512, 570, 560, 82, fill="#FCE8E9", stroke=CORAL)
     s.text(532, 602, "PR bloqueado — ex.: log4j-core 2.14.1 → CVE-2021-44228 (CRÍTICA)", 16, CORAL, "bold")
     s.text(532, 630, "a imagem nem é construída; nada vulnerável chega ao registry", 15, INK)
 
@@ -115,12 +116,12 @@ def aws():
     s.arrow(165, 242, 165, 272)
     s.card(40, 276, 250, 96, "Route 53 + Shield", ["DDoS camada 3/4"], stroke=SLATE, tcolor=SLATE)
     s.arrow(165, 374, 165, 404)
-    s.rect(40, 408, 250, 236, fill="#FDECE7", stroke=CORAL)
+    s.rect(40, 408, 250, 236, fill="#FCE8E9", stroke=CORAL)
     s.text(56, 440, "AWS WAF", 20, CORAL, "bold")
-    s.text(56, 470, ["Reputação de IP", "OWASP / bad inputs", "Bot Control", "Rate limit: IP,", "credencial e país",
-                     "Logs → SIEM"], 15, INK)
+    s.text(56, 470, ["Reputação de IP, OWASP", "Regras próprias: UA de", "ataque, caminho, tamanho",
+                     "Alavanca: bloquear curl", "Rate: IP, credencial, país", "Logs 2 anos → Datadog"], 15, INK)
     s.arrow(165, 646, 165, 676)
-    s.card(40, 680, 250, 96, "ALB", ["TLS 1.3 · mTLS", "Actuator não exposto"], stroke=SLATE, tcolor=SLATE)
+    s.card(40, 680, 250, 96, "ALB", ["TLS 1.3 · mTLS (verify)", "Actuator não exposto"], stroke=SLATE, tcolor=SLATE)
     s.arrow(292, 728, 352, 728)
 
     # VPC prod
@@ -130,8 +131,8 @@ def aws():
     s.text(400, 218, "Amazon EKS", 20, DEEP, "bold")
     s.rect(400, 236, 300, 170, fill=MIST, stroke=MINT, rx=10)
     s.text(416, 264, "namespace pix", 16, DEEP, "bold")
-    s.text(416, 290, ["pix-api · UID 65532", "rootfs somente leitura", "JVM 70% do limit",
-                      "NetworkPolicy default-deny"], 14, INK)
+    s.text(416, 290, ["pix-api · UID 65532 · rootfs RO", "token vinculado ao certificado",
+                      "(RFC 8705) · JVM 70% do limit", "NetworkPolicy default-deny"], 14, INK)
     s.rect(720, 236, 292, 80, fill=MIST, stroke=MINT, rx=10)
     s.text(736, 264, "External Secrets", 16, DEEP, "bold")
     s.text(736, 290, "Pod Identity → Secrets Manager", 14, INK)
@@ -174,9 +175,9 @@ def aws():
     s.text(60, 884, "Acesso sem credencial de longa duração", 18, DEEP, "bold")
     s.text(60, 914, ["Pessoas → IdP corporativo → Identity Center (MFA) → permission set temporário (1–8h)",
                      "Pipeline → token OIDC → role com push só no ECR da pix-api (branch main)  ·  Pods → EKS Pod Identity"], 15, INK)
-    s.rect(1090, 850, 470, 120, fill="#FDECE7", stroke=CORAL)
+    s.rect(1090, 850, 470, 120, fill="#FCE8E9", stroke=CORAL)
     s.text(1110, 884, "Detecção e resposta", 18, CORAL, "bold")
-    s.text(1110, 914, ["Alarmes CIS + WAF + GuardDuty → EventBridge", "→ SNS → plantão → runbook API Pix"], 15, INK)
+    s.text(1110, 914, ["Alarmes CIS + WAF + GuardDuty + Datadog", "→ plantão / SOC 24x7 → runbook + notebook"], 15, INK)
     s.save("arquitetura-aws.svg")
 
 
