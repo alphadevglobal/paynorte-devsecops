@@ -9,7 +9,7 @@ resources:
 images:
   - name: pix-api
     newName: ghcr.io/alphadevglobal/pix-api
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    digest: sha256:46df41b7236dcefa0e366052ea01652de9fed39da9a6e9a2ce8fe918286daaf6  # sha-f5eaea2e53d8 (1.2.0, cosign verificado)
 patches:
   - target:
       kind: Deployment
