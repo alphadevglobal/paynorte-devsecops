@@ -16,7 +16,14 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -35,16 +42,32 @@ import org.springframework.core.io.Resource;
  * Em produção a chave pública vem do provedor de identidade (JWKS); no laboratório, de
  * um par de chaves gerado fora do Git (scripts/jwt-dev-keys.sh).
  *
- * Actuator: health público (kubelet), demais endpoints com usuário ACTUATOR (Secret),
- * em porta separada não publicada e restrita por NetworkPolicy.
+ * mTLS (perfil "mtls"): TLS 1.2+/1.3 com certificado de cliente da CA PayNorte e token
+ * vinculado ao certificado (RFC 8705). Ver CertificateBoundTokenFilter.
+ *
+ * Actuator e Swagger: health público (kubelet), demais endpoints (inclusive a documentação
+ * OpenAPI) com usuário ACTUATOR (Secret), em porta separada não publicada e restrita por
+ * NetworkPolicy.
  */
 @Configuration
 public class SecurityConfig {
 
     public static final String SCOPE_KEYS_READ = "SCOPE_pix.keys.read";
 
+    /** Documentação (Swagger UI) na porta de gestão: precisa de CSP própria para carregar JS/CSS. */
+    private static final RequestMatcher DOCS = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher("/actuator/swagger-ui/**"),
+            PathPatternRequestMatcher.withDefaults().matcher("/actuator/swagger-ui"));
+
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                            @Value("${pix.security.mtls.enabled:false}") boolean mtlsEnabled,
+                                            @Value("${pix.security.mtls.trusted-client-cert-header:}") String trustedHeader)
+            throws Exception {
+        if (mtlsEnabled) {
+            // antes do JWT: exige o certificado; o vínculo cnf.x5t#S256 é conferido na validação do token
+            http.addFilterBefore(new CertificateBoundTokenFilter(trustedHeader), BearerTokenAuthenticationFilter.class);
+        }
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
@@ -58,7 +81,12 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .headers(h -> h
-                .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+                .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(new NegatedRequestMatcher(DOCS),
+                        new StaticHeadersWriter("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")))
+                .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(DOCS,
+                        new StaticHeadersWriter("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
+                                + "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
+                                + "frame-ancestors 'none'; form-action 'none'")))
                 .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31536000)));
         return http.build();
     }
@@ -83,13 +111,20 @@ public class SecurityConfig {
     @Bean
     JwtDecoder jwtDecoder(@Value("${pix.security.jwt.public-key}") Resource publicKey,
                           @Value("${pix.security.jwt.issuer}") String issuer,
-                          @Value("${pix.security.jwt.audience}") String audience) throws Exception {
+                          @Value("${pix.security.jwt.audience}") String audience,
+                          @Value("${pix.security.mtls.enabled:false}") boolean mtlsEnabled) throws Exception {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(readPublicKey(publicKey)).build();
         OAuth2TokenValidator<Jwt> audienceValidator = jwt -> jwt.getAudience() != null && jwt.getAudience().contains(audience)
                 ? OAuth2TokenValidatorResult.success()
                 : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "audiência inválida", null));
+        // Com mTLS, todo token precisa ser vinculado a um certificado (RFC 8705). O validador padrão
+        // do Spring Security compara o cnf.x5t#S256 com o certificado da requisição.
+        OAuth2TokenValidator<Jwt> boundValidator = jwt -> !mtlsEnabled
+                || (jwt.getClaims().get("cnf") instanceof java.util.Map<?, ?> cnf && cnf.get("x5t#S256") instanceof String)
+                ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "token sem vínculo com certificado (cnf)", null));
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(issuer), audienceValidator));
+                JwtValidators.createDefaultWithIssuer(issuer), audienceValidator, boundValidator));
         return decoder;
     }
 
