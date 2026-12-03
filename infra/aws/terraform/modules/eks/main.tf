@@ -162,6 +162,12 @@ resource "aws_launch_template" "node" {
     http_put_response_hop_limit = 1          # pods não alcançam o IMDS do nó
   }
 
+  # Nós nunca recebem IP público (além de estarem em sub-redes privadas).
+  network_interfaces {
+    associate_public_ip_address = false
+    delete_on_termination       = true
+  }
+
   block_device_mappings {
     device_name = "/dev/xvda"
     ebs {
