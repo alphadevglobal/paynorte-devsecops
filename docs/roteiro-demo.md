@@ -61,6 +61,9 @@ curl -s "${R[@]}" -A "PayNorte-PSP-SDK/1.0" --cert $M/psp-demo.crt --key $M/psp-
 ```
 3. **Datadog**: dashboard (bloqueios por regra, consultas por resultado) e o notebook de
    investigação com as seções de um incidente real.
+4. **Console AWS** (se pedirem): WAF, ALB com mTLS, AWS Backup, IAM sem chave, SCP e trilha —
+   links em `docs/roteiro-console-aws.md`. **Runtime:** `scripts/lab-falco.sh teste` mostra o
+   alerta do Falco chegando ao Datadog.
 
 ## 14:30–15:00 · Ponte para a Parte 2
 "Tudo isso vira evidência de auditoria e está mapeado ao Manual de Segurança do Pix do BCB."
