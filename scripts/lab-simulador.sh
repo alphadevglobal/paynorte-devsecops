@@ -77,6 +77,6 @@ case "${1:-main}" in
     patch=()
     # teste antes do merge: o ArgoCD acompanha o commit informado; "main" volta ao normal
     [[ $ref != main ]] && patch=("$K kubectl -n argocd patch application pix-simulador --type merge -p '{\"spec\":{\"source\":{\"targetRevision\":\"$ref\"}}}'")
-    run "PayNorte: entregar simulador ao ArgoCD" "$K kubectl apply -f $REPO_RAW/$ref/k8s/argocd/simulador.yaml" "${patch[@]}"
+    run "PayNorte: entregar simulador ao ArgoCD" "$K kubectl apply -f $REPO_RAW/$ref/k8s/argocd/simulador.yaml" ${patch[@]+"${patch[@]}"}
     ;;
 esac
