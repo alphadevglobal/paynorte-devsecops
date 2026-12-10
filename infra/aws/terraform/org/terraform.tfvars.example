@@ -1,0 +1,5 @@
+workload_account_id    = "000000000000"
+workload_account_name  = "Nome da conta de workload"
+workload_account_email = "email-da-conta@exemplo.com"
+identity_account_id    = "000000000000"
+aws_region_policy_id   = "p-xxxxxxxx"

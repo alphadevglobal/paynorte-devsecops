@@ -30,7 +30,7 @@ spec:
           port: 53
 ---
 # 3) Entrada na pix-api:
-#    - porta 8080 só de namespaces autorizados (ingress controller / consumidores internos)
+#    - porta 8443 (API, mTLS) só de namespaces autorizados (ingress controller / consumidores internos)
 #    - porta 8081 (Actuator) só do namespace de monitoramento
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -48,7 +48,7 @@ spec:
               network.paynorte.io/pix-api-access: "true"
       ports:
         - protocol: TCP
-          port: 8080
+          port: 8443
     - from:
         - namespaceSelector:
             matchLabels:

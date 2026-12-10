@@ -32,7 +32,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus,sbom
+        include: health,info,prometheus,sbom,openapi,swagger-ui
   endpoint:
     health:
       probes:
@@ -48,9 +48,37 @@ logging:
     format:
       console: ${LOG_FORMAT:ecs}
 
+# OpenAPI/Swagger: só na porta de gestão (não publicada), atrás da credencial do Actuator.
+springdoc:
+  use-management-port: true
+  show-actuator: false
+  paths-to-match: /api/**
+  swagger-ui:
+    supported-submit-methods: []   # somente leitura: sem "Try it out"
+    try-it-out-enabled: false
+
 pix:
+  security:
+    mtls:
+      # Ligado no perfil "mtls" (application-mtls.yaml), que é o usado no Kubernetes.
+      enabled: ${MTLS_ENABLED:false}
+      # Atrás de balanceador que valida o mTLS (ALB modo verify): cabeçalho com o certificado.
+      trusted-client-cert-header: ${MTLS_TRUSTED_HEADER:}
+    jwt:
+      # Lab: chave pública montada via Secret (scripts/jwt-dev-keys.sh).
+      # Produção: chave/JWKS do provedor de identidade (ex.: Cognito, IdP corporativo).
+      public-key: ${JWT_PUBLIC_KEY_LOCATION:file:/etc/pix-api/jwt/public.pem}
+      issuer: ${JWT_ISSUER:https://auth.paynorte.example}
+      audience: ${JWT_AUDIENCE:pix-api}
   anti-enumeration:
     capacity: 20
     refill-per-minute: 20
     hit-cost: 1
     miss-cost: 3
+  payments:
+    max-amount: 50000.00
+    night-max-amount: 1000.00
+    night-start-hour: 20
+    night-end-hour: 6
+    review-threshold: 10000.00
+    zone: America/Sao_Paulo

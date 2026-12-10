@@ -1,0 +1,54 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: simulador-psp
+  labels:
+    app.kubernetes.io/name: simulador-psp
+    app.kubernetes.io/part-of: paynorte-lab
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 295
+      ttlSecondsAfterFinished: 900
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: simulador-psp
+          annotations:
+            ad.datadoghq.com/simulador.logs: '[{"source":"simulador","service":"pix-simulador"}]'
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            runAsGroup: 101
+            fsGroup: 101
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: simulador
+              # imagem oficial do curl, sem root; fixada por digest
+              image: docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+              command: ["/bin/sh", "/opt/simulador/simulador.sh"]
+              env:
+                - {name: DURATION, value: "270"}
+              resources:
+                requests: {cpu: 20m, memory: 16Mi}
+                limits: {memory: 64Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+              volumeMounts:
+                - {name: script, mountPath: /opt/simulador, readOnly: true}
+                - {name: credenciais, mountPath: /etc/simulador, readOnly: true}
+          volumes:
+            - name: script
+              configMap: {name: simulador-script}
+            - name: credenciais
+              secret: {secretName: pix-simulador, defaultMode: 0440}

@@ -1,0 +1,508 @@
+{
+  "title": "PayNorte · Pix · Transações em tempo real",
+  "description": "Pagamentos e consultas Pix do laboratório (simulador de PSPs). Gerenciado por Terraform: infra/aws/terraform/datadog/transacoes.tf",
+  "layout_type": "ordered",
+  "reflow_type": "auto",
+  "widgets": [
+    {
+      "definition": {
+        "type": "note",
+        "content": "**Pix em tempo real (laboratório).** Tráfego dos PSPs simulados (`k8s/simulador`) pelo caminho real: ALB interno → WAF → mTLS → token vinculado ao certificado. Cada pagamento gera um log de auditoria sem PII (chave em hash, valor, resultado, endToEndId). Recusas e retenções mostram as regras de negócio funcionando: limite por transação, limite noturno, antifraude e idempotência.",
+        "background_color": "blue",
+        "font_size": "14",
+        "text_align": "left",
+        "show_tick": false
+      }
+    },
+    {
+      "definition": {
+        "type": "query_value",
+        "title": "Pagamentos liquidados (últimos 15 min)",
+        "precision": 0,
+        "autoscale": true,
+        "time": {
+          "live_span": "15m"
+        },
+        "requests": [
+          {
+            "response_format": "scalar",
+            "queries": [
+              {
+                "data_source": "logs",
+                "name": "q",
+                "search": {
+                  "query": "service:pix-api @event:pix.payment @outcome:SETTLED"
+                },
+                "indexes": [
+                  "*"
+                ],
+                "compute": {
+                  "aggregation": "count"
+                }
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "query_value",
+        "title": "Volume liquidado (R$, última hora)",
+        "precision": 2,
+        "autoscale": true,
+        "time": {
+          "live_span": "1h"
+        },
+        "requests": [
+          {
+            "response_format": "scalar",
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q",
+                "query": "sum:pix.payment.amount{outcome:settled}.as_count()"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q",
+                "number_format": {
+                  "unit": {
+                    "type": "custom_unit_label",
+                    "label": "R$"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "query_value",
+        "title": "Taxa de aprovação (%, última hora)",
+        "precision": 1,
+        "autoscale": true,
+        "time": {
+          "live_span": "1h"
+        },
+        "requests": [
+          {
+            "response_format": "scalar",
+            "queries": [
+              {
+                "data_source": "logs",
+                "name": "a",
+                "search": {
+                  "query": "service:pix-api @event:pix.payment @outcome:SETTLED"
+                },
+                "indexes": [
+                  "*"
+                ],
+                "compute": {
+                  "aggregation": "count"
+                }
+              },
+              {
+                "data_source": "logs",
+                "name": "b",
+                "search": {
+                  "query": "service:pix-api @event:pix.payment -@outcome:REPLAYED"
+                },
+                "indexes": [
+                  "*"
+                ],
+                "compute": {
+                  "aggregation": "count"
+                }
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "a / b * 100",
+                "number_format": {
+                  "unit": {
+                    "type": "custom_unit_label",
+                    "label": "%"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "query_value",
+        "title": "Latência p95 do pagamento (ms, 15 min)",
+        "precision": 0,
+        "autoscale": true,
+        "time": {
+          "live_span": "15m"
+        },
+        "requests": [
+          {
+            "response_format": "scalar",
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q",
+                "query": "p95:pix.payment.duration{*}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q",
+                "number_format": {
+                  "unit": {
+                    "type": "custom_unit_label",
+                    "label": "ms"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Pagamentos por resultado",
+        "show_legend": true,
+        "requests": [
+          {
+            "response_format": "timeseries",
+            "queries": [
+              {
+                "data_source": "logs",
+                "name": "q",
+                "search": {
+                  "query": "service:pix-api @event:pix.payment"
+                },
+                "indexes": [
+                  "*"
+                ],
+                "compute": {
+                  "aggregation": "count"
+                },
+                "group_by": [
+                  {
+                    "facet": "@outcome",
+                    "limit": 10,
+                    "sort": {
+                      "aggregation": "count",
+                      "order": "desc"
+                    }
+                  }
+                ]
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q"
+              }
+            ],
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Volume liquidado por PSP (R$)",
+        "show_legend": true,
+        "requests": [
+          {
+            "response_format": "timeseries",
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "q",
+                "query": "sum:pix.payment.amount{outcome:settled} by {client_id}.as_count()"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q"
+              }
+            ],
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Latência do pagamento (ms)",
+        "show_legend": true,
+        "requests": [
+          {
+            "response_format": "timeseries",
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "p50",
+                "query": "p50:pix.payment.duration{*}"
+              },
+              {
+                "data_source": "metrics",
+                "name": "p95",
+                "query": "p95:pix.payment.duration{*}"
+              },
+              {
+                "data_source": "metrics",
+                "name": "p99",
+                "query": "p99:pix.payment.duration{*}"
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "p50",
+                "alias": "p50"
+              },
+              {
+                "formula": "p95",
+                "alias": "p95"
+              },
+              {
+                "formula": "p99",
+                "alias": "p99"
+              }
+            ],
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "toplist",
+        "title": "Pagamentos por PSP",
+        "requests": [
+          {
+            "response_format": "scalar",
+            "queries": [
+              {
+                "data_source": "logs",
+                "name": "q",
+                "search": {
+                  "query": "service:pix-api @event:pix.payment -@outcome:REPLAYED"
+                },
+                "indexes": [
+                  "*"
+                ],
+                "compute": {
+                  "aggregation": "count"
+                },
+                "group_by": [
+                  {
+                    "facet": "@client_id",
+                    "limit": 10,
+                    "sort": {
+                      "aggregation": "count",
+                      "order": "desc"
+                    }
+                  }
+                ]
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "toplist",
+        "title": "Recusados ou retidos, por motivo",
+        "requests": [
+          {
+            "response_format": "scalar",
+            "queries": [
+              {
+                "data_source": "logs",
+                "name": "q",
+                "search": {
+                  "query": "service:pix-api @event:pix.payment @outcome:(HELD_FOR_REVIEW OR LIMIT_EXCEEDED OR NIGHT_LIMIT_EXCEEDED OR KEY_NOT_FOUND OR IDEMPOTENCY_CONFLICT OR RATE_LIMITED)"
+                },
+                "indexes": [
+                  "*"
+                ],
+                "compute": {
+                  "aggregation": "count"
+                },
+                "group_by": [
+                  {
+                    "facet": "@outcome",
+                    "limit": 10,
+                    "sort": {
+                      "aggregation": "count",
+                      "order": "desc"
+                    }
+                  }
+                ]
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Consultas ao diretório (DICT) por resultado",
+        "show_legend": true,
+        "requests": [
+          {
+            "response_format": "timeseries",
+            "queries": [
+              {
+                "data_source": "logs",
+                "name": "q",
+                "search": {
+                  "query": "service:pix-api @event:pix.key.lookup"
+                },
+                "indexes": [
+                  "*"
+                ],
+                "compute": {
+                  "aggregation": "count"
+                },
+                "group_by": [
+                  {
+                    "facet": "@outcome",
+                    "limit": 10,
+                    "sort": {
+                      "aggregation": "count",
+                      "order": "desc"
+                    }
+                  }
+                ]
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q"
+              }
+            ],
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "toplist",
+        "title": "Retentativas idempotentes por PSP (não pagaram em dobro)",
+        "requests": [
+          {
+            "response_format": "scalar",
+            "queries": [
+              {
+                "data_source": "logs",
+                "name": "q",
+                "search": {
+                  "query": "service:pix-api @event:pix.payment @outcome:REPLAYED"
+                },
+                "indexes": [
+                  "*"
+                ],
+                "compute": {
+                  "aggregation": "count"
+                },
+                "group_by": [
+                  {
+                    "facet": "@client_id",
+                    "limit": 10,
+                    "sort": {
+                      "aggregation": "count",
+                      "order": "desc"
+                    }
+                  }
+                ]
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "list_stream",
+        "title": "Últimas transações",
+        "requests": [
+          {
+            "response_format": "event_list",
+            "query": {
+              "data_source": "logs_stream",
+              "query_string": "service:pix-api @event:pix.payment",
+              "indexes": [],
+              "storage": "hot",
+              "sort": {
+                "column": "timestamp",
+                "order": "desc"
+              }
+            },
+            "columns": [
+              {
+                "field": "timestamp",
+                "width": "auto"
+              },
+              {
+                "field": "@client_id",
+                "width": "auto"
+              },
+              {
+                "field": "@key_type",
+                "width": "auto"
+              },
+              {
+                "field": "@amount",
+                "width": "auto"
+              },
+              {
+                "field": "@outcome",
+                "width": "auto"
+              },
+              {
+                "field": "@end_to_end_id",
+                "width": "auto"
+              },
+              {
+                "field": "@duration_ms",
+                "width": "auto"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "template_variables": [],
+  "notify_list": []
+}

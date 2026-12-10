@@ -6,6 +6,16 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
+# Formato do "sub": o GitHub pode emitir o sub IMUTÁVEL, com os IDs numéricos do dono e do
+# repositório (repo:dono@ID/repo@ID:...). Ele impede "repo-jacking": se o repositório for
+# apagado e recriado com o mesmo nome por outra pessoa, o ID muda e a role recusa o token.
+# Consulte: gh api repos/<dono>/<repo>/actions/oidc/customization/sub
+locals {
+  github_sub_prefix = var.github_owner_id != "" && var.github_repo_id != "" ? (
+    "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
+  ) : "repo:${var.github_owner}/${var.github_repo}"
+}
+
 data "aws_iam_policy_document" "github_trust" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -21,7 +31,7 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_owner}/${var.github_repo}:ref:refs/heads/main"]
+      values   = ["${local.github_sub_prefix}:ref:refs/heads/main"]
     }
   }
 }

@@ -1,12 +1,16 @@
+# Módulo de WORKLOAD (ECR, role OIDC do GitHub, WAF) — aplicar na conta de workload.
+# Os outros módulos: org/ (guardrails) e audit/ (trilha, Config, GuardDuty, Security Hub,
+# orçamento) rodam na conta de gerenciamento.
 # Copie para terraform.tfvars (não versionado) e ajuste.
 github_owner = "SEU_USUARIO_GITHUB"
 github_repo  = "paynorte-devsecops"
-alert_email  = "seguranca@exemplo.com"
+# IDs numéricos para o sub imutável do OIDC (gh api repos/<dono>/<repo> --jq '{id, owner: .owner.id}')
+github_owner_id = ""
+github_repo_id  = ""
 
-# Custos: baseline de auditoria ~ US$ 5-15/mês numa conta vazia (após trials de 30 dias).
-enable_audit_baseline = true
+# Saída security_alerts_topic_arn do módulo audit/ (opcional)
+security_alerts_topic_arn = ""
+
 # WAF tem custo fixo (~US$ 20/mês com Bot Control) e precisa de um ALB: deixe false na conta de estudo.
-enable_waf = false
-# Só com AWS Organizations habilitado:
-enable_org_guardrails  = false
+enable_waf             = false
 enable_identity_center = false

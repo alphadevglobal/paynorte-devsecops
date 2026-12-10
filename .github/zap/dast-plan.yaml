@@ -1,0 +1,51 @@
+# Plano do OWASP ZAP (Automation Framework) para o DAST da pix-api.
+#
+# Autenticação: as requisições-semente levam "Authorization: Bearer <token>" e o scan ativo
+# reaproveita essas requisições autenticadas como base dos ataques. O marcador __ZAP_TOKEN__
+# é trocado em tempo de execução, num arquivo temporário fora do workspace (o token tem
+# validade curta e não vai para o artefato publicado). Testado: o replacer e a substituição
+# de variável de ambiente do ZAP não injetavam o cabeçalho; o cabeçalho na semente injeta.
+#
+# mTLS: o ZAP apresenta o certificado de cliente "zap-scanner" (PKCS#12, opções -config
+# certificate.* na linha de comando) e o token é vinculado a esse certificado (cnf.x5t#S256).
+env:
+  contexts:
+    - name: pix-api
+      urls:
+        - https://localhost:8443
+      includePaths:
+        - https://localhost:8443/api/.*
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  # Sementes autenticadas: chave existente (CPF e e-mail) e chave inexistente
+  - type: requestor
+    requests:
+      - url: https://localhost:8443/api/v1/pix/keys/12345678909
+        headers: ["Authorization: Bearer __ZAP_TOKEN__"]
+      - url: https://localhost:8443/api/v1/pix/keys/maria.souza@example.com
+        headers: ["Authorization: Bearer __ZAP_TOKEN__"]
+      - url: https://localhost:8443/api/v1/pix/keys/00000000000
+        headers: ["Authorization: Bearer __ZAP_TOKEN__"]
+
+  - type: passiveScan-wait
+
+  - type: activeScan
+    parameters:
+      context: pix-api
+      maxScanDurationInMins: 10
+
+  - type: passiveScan-wait
+
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: zap.json
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk
+      reportFile: zap.html

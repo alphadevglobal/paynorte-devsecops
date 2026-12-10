@@ -1,0 +1,42 @@
+# Perfil mTLS (Kubernetes/AWS). Manual de Segurança do SFN, vol. II:
+#  - seção 2: TLS 1.2 ou superior, autenticação mútua, suporte a ECDHE-RSA-AES128-GCM-SHA256;
+#  - seção 6, item 1: autenticação forte do software cliente, por exemplo mTLS.
+# Certificados montados a partir de Secret (scripts/mtls-dev-certs.sh no laboratório;
+# cert-manager/ACM PCA em produção). Nunca versionados.
+server:
+  port: ${SERVER_PORT:8443}
+  ssl:
+    bundle: pix-api
+    # "want" no TLS + exigência na aplicação para /api/**: a recusa sai como 401 auditável
+    # (em vez de um erro de handshake opaco) e a porta de gestão segue com seu próprio controle.
+    client-auth: want
+    enabled-protocols: TLSv1.3,TLSv1.2
+    ciphers:
+      - TLS_AES_128_GCM_SHA256
+      - TLS_AES_256_GCM_SHA384
+      - TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+      - TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+
+spring:
+  ssl:
+    bundle:
+      pem:
+        pix-api:
+          reload-on-update: true   # rotação de certificado sem reiniciar o pod
+          keystore:
+            certificate: ${TLS_CERT:file:/etc/pix-api/tls/tls.crt}
+            private-key: ${TLS_KEY:file:/etc/pix-api/tls/tls.key}
+          truststore:
+            certificate: ${TLS_CLIENT_CA:file:/etc/pix-api/tls/ca.crt}
+
+pix:
+  security:
+    mtls:
+      enabled: true
+
+# Porta de gestão (probes, métricas, Swagger) segue em HTTP dentro do pod: não é publicada no
+# Service e só o namespace de monitoramento a alcança (NetworkPolicy).
+management:
+  server:
+    ssl:
+      enabled: false

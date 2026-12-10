@@ -1,0 +1,84 @@
+# Detecção em runtime no cluster (equivalente open source a um CNAPP/MDR de runtime como o
+# Upwind). Falco (projeto graduado da CNCF) observa syscalls via eBPF e emite alertas em JSON;
+# o Datadog Agent coleta pela anotação do pod e o monitor "[Runtime] Falco" (Terraform) alerta.
+# Playbook: docs/resposta-incidentes/pb-04-runtime-container.md
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: {name: seguranca-runtime, namespace: argocd}
+spec:
+  description: Detecção de ameaças em runtime (Falco)
+  sourceRepos: ["https://falcosecurity.github.io/charts"]
+  destinations: [{server: "https://kubernetes.default.svc", namespace: falco}]
+  clusterResourceWhitelist:
+    - {group: "", kind: Namespace}
+    - {group: "rbac.authorization.k8s.io", kind: "*"}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: falco, namespace: argocd}
+spec:
+  project: seguranca-runtime
+  source:
+    repoURL: https://falcosecurity.github.io/charts
+    chart: falco
+    targetRevision: "9.2.2"   # Falco 0.45.2; versão fixa, atualizada por PR
+    helm:
+      valuesObject:
+        driver: {kind: modern_ebpf}      # eBPF CO-RE: sem módulo de kernel, sem compilação no nó
+        tty: false
+        podAnnotations:
+          ad.datadoghq.com/falco.logs: '[{"source":"falco","service":"falco"}]'
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {memory: 512Mi}
+        falco:
+          json_output: true
+          json_include_output_property: true
+          priority: notice
+        # Falcosidekick recebe os alertas e alimenta o painel web (Falcosidekick UI).
+        # Acesso só por túnel SSM (NodePort 30282, nenhuma porta aberta para fora).
+        # Login: o padrão do chart (admin:admin) é desligado; a credencial vem do Secret
+        # falcosidekick-ui-auth, gerado dentro do cluster por scripts/lab-falco.sh ui.
+        falcosidekick:
+          enabled: true
+          replicaCount: 1
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 64Mi}
+          webui:
+            enabled: true
+            replicaCount: 1
+            user: ""
+            existingSecret: falcosidekick-ui-auth
+            ttl: 7d
+            resources:
+              requests: {cpu: 20m, memory: 32Mi}
+              limits: {memory: 128Mi}
+            service: {type: NodePort, nodePort: 30282}
+            redis:
+              storageSize: 1Gi
+              resources:
+                requests: {cpu: 20m, memory: 64Mi}
+                limits: {memory: 256Mi}
+        customRules:
+          paynorte-rules.yaml: |-
+            # A imagem da pix-api é distroless e só executa o java. Qualquer outro processo
+            # (shell, curl, binário baixado, kubectl exec/debug) é sinal de comprometimento
+            # ou de investigação em andamento e precisa ficar registrado.
+            - rule: PayNorte processo inesperado na API Pix
+              desc: Processo diferente do java iniciado em container do namespace pix
+              condition: spawned_process and container and k8s.ns.name = "pix" and not proc.name in (java)
+              output: >-
+                Processo inesperado na API Pix (comando=%proc.cmdline pai=%proc.pname
+                usuario=%user.name pod=%k8s.pod.name ns=%k8s.ns.name
+                imagem=%container.image.repository container=%container.name)
+              priority: CRITICAL
+              tags: [paynorte, pix, container, mitre_execution]
+  destination: {server: "https://kubernetes.default.svc", namespace: falco}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+    managedNamespaceMetadata:
+      labels:
+        # Falco precisa de acesso privilegiado ao kernel (eBPF); só este namespace recebe isso
+        pod-security.kubernetes.io/enforce: privileged

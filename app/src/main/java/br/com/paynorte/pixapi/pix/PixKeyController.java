@@ -1,5 +1,9 @@
 package br.com.paynorte.pixapi.pix;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -13,19 +17,21 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/pix/keys")
+@Tag(name = "Chaves Pix", description = "Consulta de chaves Pix com dados mascarados e proteção contra enumeração")
 public class PixKeyController {
 
     /** Log de auditoria separado: vai para o SIEM com retenção própria. Sem PII. */
     private static final Logger AUDIT = LoggerFactory.getLogger("AUDIT");
-    private static final Pattern CLIENT_ID = Pattern.compile("^[A-Za-z0-9_-]{1,64}$");
+    private static final Pattern CLIENT_ID = Pattern.compile("^[A-Za-z0-9_.:-]{1,128}$");
 
     public record PixKeyResponse(String keyType, String key, String ownerName, String document,
                                  String ispb, String bank) {}
@@ -39,12 +45,22 @@ public class PixKeyController {
     }
 
     @GetMapping("/{key}")
-    public ResponseEntity<?> lookup(@PathVariable String key,
-                                    @RequestHeader(value = "X-Client-Id", required = false) String clientHeader,
-                                    HttpServletRequest request) {
-        // Em produção o cliente vem do certificado mTLS / token OAuth2, não de um header livre.
-        String clientId = clientHeader != null && CLIENT_ID.matcher(clientHeader).matches()
-                ? clientHeader : "ip-" + request.getRemoteAddr();
+    @Operation(summary = "Consulta uma chave Pix",
+            description = "Exige mTLS com certificado da PayNorte e JWT com escopo pix.keys.read vinculado ao "
+                    + "certificado (cnf.x5t#S256). Retorna somente dados mascarados (Manual de Segurança do SFN, "
+                    + "vol. II, seção 6, item 5). Consultas a chaves inexistentes consomem mais do limite do cliente.")
+    @ApiResponse(responseCode = "200", description = "Chave encontrada (dados mascarados)")
+    @ApiResponse(responseCode = "400", description = "Formato de chave inválido")
+    @ApiResponse(responseCode = "401", description = "Sem certificado, token ausente/inválido ou não vinculado ao certificado")
+    @ApiResponse(responseCode = "403", description = "Token sem o escopo pix.keys.read")
+    @ApiResponse(responseCode = "404", description = "Chave não encontrada")
+    @ApiResponse(responseCode = "429", description = "Limite de consultas do cliente excedido (token bucket)")
+    public ResponseEntity<?> lookup(@Parameter(description = "CPF, CNPJ, e-mail, celular (+55...) ou chave aleatória")
+                                    @PathVariable String key,
+                                    @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
+                                    @Parameter(hidden = true) HttpServletRequest request) {
+        // Cliente autenticado pelo token (client credentials): não dá para forjar trocando um header.
+        String clientId = clientIdFrom(jwt);
 
         long wait = limiter.secondsUntilAllowed(clientId);
         if (wait > 0) {
@@ -75,6 +91,17 @@ public class PixKeyController {
                         .body(problem(HttpStatus.NOT_FOUND, "Chave Pix não encontrada.", request)));
     }
 
+    /** client_id (padrão OAuth2), depois azp e sub. Valor fora do padrão é tratado como suspeito. */
+    static String clientIdFrom(Jwt jwt) {
+        for (String claim : new String[] {"client_id", "azp", "sub"}) {
+            String value = jwt.getClaimAsString(claim);
+            if (value != null && !value.isBlank()) {
+                return CLIENT_ID.matcher(value).matches() ? value : "invalid-client";
+            }
+        }
+        return "unknown-client";
+    }
+
     private static ProblemDetail problem(HttpStatus status, String detail, HttpServletRequest req) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, detail);
         // Não ecoa a chave consultada (evita refletir entrada do usuário / PII na resposta).
@@ -92,7 +119,7 @@ public class PixKeyController {
                 .log("pix key lookup");
     }
 
-    private static String sha256Prefix(String value) {
+    static String sha256Prefix(String value) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest).substring(0, 16);

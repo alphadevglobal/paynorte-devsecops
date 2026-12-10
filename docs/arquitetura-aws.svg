@@ -1,97 +1,97 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000"><defs><marker id="arrowT" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0E7C72"/></marker><marker id="arrowC" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#E4572E"/></marker></defs><rect width="100%" height="100%" fill="#FFFFFF"/><text x="40" y="56.0" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="bold" fill="#0F1F22" text-anchor="start">Ambiente AWS proposto — PayNorte</text>
-<text x="40" y="88.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#5F6F73" text-anchor="start">Menor privilégio, contas por ambiente, credenciais temporárias e API Pix protegida em camadas.</text>
-<rect x="40" y="130" width="250" height="110" rx="14" fill="#FFFFFF" stroke="#3D5A80" stroke-width="2"/>
-<text x="56" y="160.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#3D5A80" text-anchor="start">Clientes</text>
-<text x="56" y="186.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">PSPs, empresas,</text>
-<text x="56" y="204.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">app PayNorte</text>
-<line x1="165" y1="242" x2="165" y2="272" stroke="#0E7C72" stroke-width="3" marker-end="url(#arrowT)"/>
-<rect x="40" y="276" width="250" height="96" rx="14" fill="#FFFFFF" stroke="#3D5A80" stroke-width="2"/>
-<text x="56" y="306.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#3D5A80" text-anchor="start">Route 53 + Shield</text>
-<text x="56" y="332.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">DDoS camada 3/4</text>
-<line x1="165" y1="374" x2="165" y2="404" stroke="#0E7C72" stroke-width="3" marker-end="url(#arrowT)"/>
-<rect x="40" y="408" width="250" height="236" rx="14" fill="#FDECE7" stroke="#E4572E" stroke-width="2"/>
-<text x="56" y="440.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#E4572E" text-anchor="start">AWS WAF</text>
-<text x="56" y="470.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#0F1F22" text-anchor="start">Reputação de IP</text>
-<text x="56" y="489.5" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#0F1F22" text-anchor="start">OWASP / bad inputs</text>
-<text x="56" y="509.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#0F1F22" text-anchor="start">Bot Control</text>
-<text x="56" y="528.5" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#0F1F22" text-anchor="start">Rate limit: IP,</text>
-<text x="56" y="548.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#0F1F22" text-anchor="start">credencial e país</text>
-<text x="56" y="567.5" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#0F1F22" text-anchor="start">Logs → SIEM</text>
-<line x1="165" y1="646" x2="165" y2="676" stroke="#0E7C72" stroke-width="3" marker-end="url(#arrowT)"/>
-<rect x="40" y="680" width="250" height="96" rx="14" fill="#FFFFFF" stroke="#3D5A80" stroke-width="2"/>
-<text x="56" y="710.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#3D5A80" text-anchor="start">ALB</text>
-<text x="56" y="736.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">TLS 1.3 · mTLS</text>
-<text x="56" y="754.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">Actuator não exposto</text>
-<line x1="292" y1="728" x2="352" y2="728" stroke="#0E7C72" stroke-width="3" marker-end="url(#arrowT)"/>
-<rect x="356" y="130" width="700" height="690" rx="14" fill="#EAF3F1" stroke="#0E7C72" stroke-width="2" stroke-dasharray="8 6"/>
-<text x="376" y="164.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#0F4C4A" text-anchor="start">Conta prod · VPC sa-east-1 · subnets privadas</text>
-<rect x="380" y="186" width="652" height="380" rx="14" fill="#FFFFFF" stroke="#0E7C72" stroke-width="2"/>
-<text x="400" y="218.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#0F4C4A" text-anchor="start">Amazon EKS</text>
-<rect x="400" y="236" width="300" height="170" rx="10" fill="#EAF3F1" stroke="#2BB5A3" stroke-width="2"/>
-<text x="416" y="264.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#0F4C4A" text-anchor="start">namespace pix</text>
-<text x="416" y="290.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">pix-api · UID 65532</text>
-<text x="416" y="308.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">rootfs somente leitura</text>
-<text x="416" y="326.4" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">JVM 70% do limit</text>
-<text x="416" y="344.6" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">NetworkPolicy default-deny</text>
-<rect x="720" y="236" width="292" height="80" rx="10" fill="#EAF3F1" stroke="#2BB5A3" stroke-width="2"/>
-<text x="736" y="264.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#0F4C4A" text-anchor="start">External Secrets</text>
-<text x="736" y="290.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">Pod Identity → Secrets Manager</text>
-<rect x="720" y="326" width="292" height="80" rx="10" fill="#EAF3F1" stroke="#2BB5A3" stroke-width="2"/>
-<text x="736" y="354.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#0F4C4A" text-anchor="start">ArgoCD + Kyverno</text>
-<text x="736" y="380.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">GitOps e admissão</text>
-<rect x="400" y="424" width="612" height="124" rx="10" fill="#FFFFFF" stroke="#2BB5A3" stroke-width="2"/>
-<text x="416" y="452.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#0F4C4A" text-anchor="start">Sem acesso humano de escrita</text>
-<text x="416" y="478.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">kubectl só leitura (ProdOperator 1h); mudança = PR → pipeline → ArgoCD</text>
-<text x="416" y="496.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">Break-glass: admin 1h com aprovação, alerta em tempo real</text>
-<rect x="380" y="590" width="154" height="130" rx="14" fill="#FFFFFF" stroke="#0E7C72" stroke-width="2"/>
-<text x="392" y="620.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#0F4C4A" text-anchor="start">RDS PostgreSQL</text>
-<text x="392" y="646.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">KMS · Multi-AZ</text>
-<text x="392" y="664.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">IAM auth</text>
-<rect x="546" y="590" width="154" height="130" rx="14" fill="#FFFFFF" stroke="#0E7C72" stroke-width="2"/>
-<text x="558" y="620.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#0F4C4A" text-anchor="start">MongoDB</text>
-<text x="558" y="646.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">PrivateLink</text>
-<text x="558" y="664.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">TLS + KMS</text>
-<rect x="712" y="590" width="154" height="130" rx="14" fill="#FFFFFF" stroke="#0E7C72" stroke-width="2"/>
-<text x="724" y="620.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#0F4C4A" text-anchor="start">SQS / SNS</text>
-<text x="724" y="646.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">VPC endpoints</text>
-<text x="724" y="664.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">KMS</text>
-<rect x="878" y="590" width="154" height="130" rx="14" fill="#FFFFFF" stroke="#0E7C72" stroke-width="2"/>
-<text x="890" y="620.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#0F4C4A" text-anchor="start">Secrets Manager</text>
-<text x="890" y="646.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">rotação</text>
-<text x="890" y="664.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">automática</text>
-<text x="380" y="760.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#5F6F73" text-anchor="start">Egress controlado: apenas endpoints privados (VPC endpoints / PrivateLink).</text>
-<text x="380" y="778.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#5F6F73" text-anchor="start">Nenhum banco exposto à internet.</text>
-<rect x="1090" y="130" width="470" height="690" rx="14" fill="#FFFFFF" stroke="#3D5A80" stroke-width="2"/>
-<text x="1110" y="164.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#3D5A80" text-anchor="start">AWS Organizations</text>
-<rect x="1110" y="184" width="430" height="120" rx="14" fill="#FFFFFF" stroke="#3D5A80" stroke-width="2"/>
-<text x="1126" y="214.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#3D5A80" text-anchor="start">Management</text>
-<text x="1126" y="240.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">IAM Identity Center + IdP (MFA)</text>
-<text x="1126" y="258.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">SCPs: sem root, sem chave longa, só BR</text>
-<rect x="1110" y="318" width="430" height="120" rx="14" fill="#FFFFFF" stroke="#3D5A80" stroke-width="2"/>
-<text x="1126" y="348.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#3D5A80" text-anchor="start">Security (admin delegado)</text>
-<text x="1126" y="374.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">GuardDuty · Security Hub (FSBP+CIS)</text>
-<text x="1126" y="392.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">Access Analyzer · Inspector</text>
-<rect x="1110" y="452" width="430" height="120" rx="14" fill="#FFFFFF" stroke="#3D5A80" stroke-width="2"/>
-<text x="1126" y="482.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#3D5A80" text-anchor="start">Log Archive</text>
-<text x="1126" y="508.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">CloudTrail da organização, Config, WAF</text>
-<text x="1126" y="526.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#0F1F22" text-anchor="start">S3 Object Lock (WORM) + KMS</text>
-<rect x="1110" y="586" width="430" height="214" rx="14" fill="#EAF3F1" stroke="#0E7C72" stroke-width="2"/>
-<text x="1130" y="618.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#0F4C4A" text-anchor="start">OU Workloads</text>
-<rect x="1130" y="636" width="124" height="140" rx="10" fill="#FFFFFF" stroke="#0E7C72" stroke-width="2"/>
-<text x="1192" y="676.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#0F4C4A" text-anchor="middle">dev</text>
-<text x="1192" y="706.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="normal" fill="#0F1F22" text-anchor="middle">Developer 8h</text>
-<rect x="1266" y="636" width="124" height="140" rx="10" fill="#FFFFFF" stroke="#0E7C72" stroke-width="2"/>
-<text x="1328" y="676.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#0F4C4A" text-anchor="middle">hml</text>
-<text x="1328" y="706.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="normal" fill="#0F1F22" text-anchor="middle">ReadOnly/Dev</text>
-<rect x="1402" y="636" width="124" height="140" rx="10" fill="#FFFFFF" stroke="#0E7C72" stroke-width="2"/>
-<text x="1464" y="676.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#0F4C4A" text-anchor="middle">prod</text>
-<text x="1464" y="706.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="normal" fill="#0F1F22" text-anchor="middle">ReadOnly</text>
-<text x="1464" y="722.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="normal" fill="#0F1F22" text-anchor="middle">Operator 1h</text>
-<rect x="40" y="850" width="1016" height="120" rx="14" fill="#FFFFFF" stroke="#5F6F73" stroke-width="2" stroke-dasharray="6 6"/>
-<text x="60" y="884.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#0F4C4A" text-anchor="start">Acesso sem credencial de longa duração</text>
-<text x="60" y="914.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#0F1F22" text-anchor="start">Pessoas → IdP corporativo → Identity Center (MFA) → permission set temporário (1–8h)</text>
-<text x="60" y="933.5" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#0F1F22" text-anchor="start">Pipeline → token OIDC → role com push só no ECR da pix-api (branch main)  ·  Pods → EKS Pod Identity</text>
-<rect x="1090" y="850" width="470" height="120" rx="14" fill="#FDECE7" stroke="#E4572E" stroke-width="2"/>
-<text x="1110" y="884.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#E4572E" text-anchor="start">Detecção e resposta</text>
-<text x="1110" y="914.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#0F1F22" text-anchor="start">Alarmes CIS + WAF + GuardDuty → EventBridge</text>
-<text x="1110" y="933.5" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#0F1F22" text-anchor="start">→ SNS → plantão → runbook API Pix</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000"><defs><marker id="arrowT" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4C5BD4"/></marker><marker id="arrowC" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#E5484D"/></marker></defs><rect width="100%" height="100%" fill="#FFFFFF"/><text x="40" y="56.0" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="bold" fill="#14152B" text-anchor="start">Ambiente AWS proposto — PayNorte</text>
+<text x="40" y="88.0" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="normal" fill="#5E6378" text-anchor="start">Menor privilégio, contas por ambiente, credenciais temporárias e API Pix protegida em camadas.</text>
+<rect x="40" y="130" width="250" height="110" rx="14" fill="#FFFFFF" stroke="#8E6CC9" stroke-width="2"/>
+<text x="56" y="160.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#8E6CC9" text-anchor="start">Clientes</text>
+<text x="56" y="186.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">PSPs, empresas,</text>
+<text x="56" y="204.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">app PayNorte</text>
+<line x1="165" y1="242" x2="165" y2="272" stroke="#4C5BD4" stroke-width="3" marker-end="url(#arrowT)"/>
+<rect x="40" y="276" width="250" height="96" rx="14" fill="#FFFFFF" stroke="#8E6CC9" stroke-width="2"/>
+<text x="56" y="306.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#8E6CC9" text-anchor="start">Route 53 + Shield</text>
+<text x="56" y="332.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">DDoS camada 3/4</text>
+<line x1="165" y1="374" x2="165" y2="404" stroke="#4C5BD4" stroke-width="3" marker-end="url(#arrowT)"/>
+<rect x="40" y="408" width="250" height="236" rx="14" fill="#FCE8E9" stroke="#E5484D" stroke-width="2"/>
+<text x="56" y="440.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#E5484D" text-anchor="start">AWS WAF</text>
+<text x="56" y="470.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#14152B" text-anchor="start">Reputação de IP, OWASP</text>
+<text x="56" y="489.5" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#14152B" text-anchor="start">Regras próprias: UA de</text>
+<text x="56" y="509.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#14152B" text-anchor="start">ataque, caminho, tamanho</text>
+<text x="56" y="528.5" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#14152B" text-anchor="start">Alavanca: bloquear curl</text>
+<text x="56" y="548.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#14152B" text-anchor="start">Rate: IP, credencial, país</text>
+<text x="56" y="567.5" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#14152B" text-anchor="start">Logs 2 anos → Datadog</text>
+<line x1="165" y1="646" x2="165" y2="676" stroke="#4C5BD4" stroke-width="3" marker-end="url(#arrowT)"/>
+<rect x="40" y="680" width="250" height="96" rx="14" fill="#FFFFFF" stroke="#8E6CC9" stroke-width="2"/>
+<text x="56" y="710.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#8E6CC9" text-anchor="start">ALB</text>
+<text x="56" y="736.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">TLS 1.3 · mTLS (verify)</text>
+<text x="56" y="754.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">Actuator não exposto</text>
+<line x1="292" y1="728" x2="352" y2="728" stroke="#4C5BD4" stroke-width="3" marker-end="url(#arrowT)"/>
+<rect x="356" y="130" width="700" height="690" rx="14" fill="#EEF0F8" stroke="#4C5BD4" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="376" y="164.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#23264F" text-anchor="start">Conta prod · VPC sa-east-1 · subnets privadas</text>
+<rect x="380" y="186" width="652" height="380" rx="14" fill="#FFFFFF" stroke="#4C5BD4" stroke-width="2"/>
+<text x="400" y="218.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#23264F" text-anchor="start">Amazon EKS</text>
+<rect x="400" y="236" width="300" height="170" rx="10" fill="#EEF0F8" stroke="#7C8CF8" stroke-width="2"/>
+<text x="416" y="264.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#23264F" text-anchor="start">namespace pix</text>
+<text x="416" y="290.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">pix-api · UID 65532 · rootfs RO</text>
+<text x="416" y="308.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">token vinculado ao certificado</text>
+<text x="416" y="326.4" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">(RFC 8705) · JVM 70% do limit</text>
+<text x="416" y="344.6" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">NetworkPolicy default-deny</text>
+<rect x="720" y="236" width="292" height="80" rx="10" fill="#EEF0F8" stroke="#7C8CF8" stroke-width="2"/>
+<text x="736" y="264.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#23264F" text-anchor="start">External Secrets</text>
+<text x="736" y="290.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">Pod Identity → Secrets Manager</text>
+<rect x="720" y="326" width="292" height="80" rx="10" fill="#EEF0F8" stroke="#7C8CF8" stroke-width="2"/>
+<text x="736" y="354.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#23264F" text-anchor="start">ArgoCD + Kyverno</text>
+<text x="736" y="380.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">GitOps e admissão</text>
+<rect x="400" y="424" width="612" height="124" rx="10" fill="#FFFFFF" stroke="#7C8CF8" stroke-width="2"/>
+<text x="416" y="452.0" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#23264F" text-anchor="start">Sem acesso humano de escrita</text>
+<text x="416" y="478.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">kubectl só leitura (ProdOperator 1h); mudança = PR → pipeline → ArgoCD</text>
+<text x="416" y="496.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">Break-glass: admin 1h com aprovação, alerta em tempo real</text>
+<rect x="380" y="590" width="154" height="130" rx="14" fill="#FFFFFF" stroke="#4C5BD4" stroke-width="2"/>
+<text x="392" y="620.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#23264F" text-anchor="start">RDS PostgreSQL</text>
+<text x="392" y="646.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">KMS · Multi-AZ</text>
+<text x="392" y="664.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">IAM auth</text>
+<rect x="546" y="590" width="154" height="130" rx="14" fill="#FFFFFF" stroke="#4C5BD4" stroke-width="2"/>
+<text x="558" y="620.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#23264F" text-anchor="start">MongoDB</text>
+<text x="558" y="646.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">PrivateLink</text>
+<text x="558" y="664.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">TLS + KMS</text>
+<rect x="712" y="590" width="154" height="130" rx="14" fill="#FFFFFF" stroke="#4C5BD4" stroke-width="2"/>
+<text x="724" y="620.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#23264F" text-anchor="start">SQS / SNS</text>
+<text x="724" y="646.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">VPC endpoints</text>
+<text x="724" y="664.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">KMS</text>
+<rect x="878" y="590" width="154" height="130" rx="14" fill="#FFFFFF" stroke="#4C5BD4" stroke-width="2"/>
+<text x="890" y="620.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#23264F" text-anchor="start">Secrets Manager</text>
+<text x="890" y="646.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">rotação</text>
+<text x="890" y="664.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">automática</text>
+<text x="380" y="760.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#5E6378" text-anchor="start">Egress controlado: apenas endpoints privados (VPC endpoints / PrivateLink).</text>
+<text x="380" y="778.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#5E6378" text-anchor="start">Nenhum banco exposto à internet.</text>
+<rect x="1090" y="130" width="470" height="690" rx="14" fill="#FFFFFF" stroke="#8E6CC9" stroke-width="2"/>
+<text x="1110" y="164.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#8E6CC9" text-anchor="start">AWS Organizations</text>
+<rect x="1110" y="184" width="430" height="120" rx="14" fill="#FFFFFF" stroke="#8E6CC9" stroke-width="2"/>
+<text x="1126" y="214.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#8E6CC9" text-anchor="start">Management</text>
+<text x="1126" y="240.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">IAM Identity Center + IdP (MFA)</text>
+<text x="1126" y="258.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">SCPs: sem root, sem chave longa, só BR</text>
+<rect x="1110" y="318" width="430" height="120" rx="14" fill="#FFFFFF" stroke="#8E6CC9" stroke-width="2"/>
+<text x="1126" y="348.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#8E6CC9" text-anchor="start">Security (admin delegado)</text>
+<text x="1126" y="374.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">GuardDuty · Security Hub (FSBP+CIS)</text>
+<text x="1126" y="392.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">Access Analyzer · Inspector</text>
+<rect x="1110" y="452" width="430" height="120" rx="14" fill="#FFFFFF" stroke="#8E6CC9" stroke-width="2"/>
+<text x="1126" y="482.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#8E6CC9" text-anchor="start">Log Archive</text>
+<text x="1126" y="508.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">CloudTrail da organização, Config, WAF</text>
+<text x="1126" y="526.2" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="normal" fill="#14152B" text-anchor="start">S3 Object Lock (WORM) + KMS</text>
+<rect x="1110" y="586" width="430" height="214" rx="14" fill="#EEF0F8" stroke="#4C5BD4" stroke-width="2"/>
+<text x="1130" y="618.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#23264F" text-anchor="start">OU Workloads</text>
+<rect x="1130" y="636" width="124" height="140" rx="10" fill="#FFFFFF" stroke="#4C5BD4" stroke-width="2"/>
+<text x="1192" y="676.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#23264F" text-anchor="middle">dev</text>
+<text x="1192" y="706.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="normal" fill="#14152B" text-anchor="middle">Developer 8h</text>
+<rect x="1266" y="636" width="124" height="140" rx="10" fill="#FFFFFF" stroke="#4C5BD4" stroke-width="2"/>
+<text x="1328" y="676.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#23264F" text-anchor="middle">hml</text>
+<text x="1328" y="706.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="normal" fill="#14152B" text-anchor="middle">ReadOnly/Dev</text>
+<rect x="1402" y="636" width="124" height="140" rx="10" fill="#FFFFFF" stroke="#4C5BD4" stroke-width="2"/>
+<text x="1464" y="676.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#23264F" text-anchor="middle">prod</text>
+<text x="1464" y="706.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="normal" fill="#14152B" text-anchor="middle">ReadOnly</text>
+<text x="1464" y="722.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="normal" fill="#14152B" text-anchor="middle">Operator 1h</text>
+<rect x="40" y="850" width="1016" height="120" rx="14" fill="#FFFFFF" stroke="#5E6378" stroke-width="2" stroke-dasharray="6 6"/>
+<text x="60" y="884.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#23264F" text-anchor="start">Acesso sem credencial de longa duração</text>
+<text x="60" y="914.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#14152B" text-anchor="start">Pessoas → IdP corporativo → Identity Center (MFA) → permission set temporário (1–8h)</text>
+<text x="60" y="933.5" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#14152B" text-anchor="start">Pipeline → token OIDC → role com push só no ECR da pix-api (branch main)  ·  Pods → EKS Pod Identity</text>
+<rect x="1090" y="850" width="470" height="120" rx="14" fill="#FCE8E9" stroke="#E5484D" stroke-width="2"/>
+<text x="1110" y="884.0" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#E5484D" text-anchor="start">Detecção e resposta</text>
+<text x="1110" y="914.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#14152B" text-anchor="start">Alarmes CIS + WAF + GuardDuty + Datadog</text>
+<text x="1110" y="933.5" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="normal" fill="#14152B" text-anchor="start">→ plantão / SOC 24x7 → runbook + notebook</text></svg>
