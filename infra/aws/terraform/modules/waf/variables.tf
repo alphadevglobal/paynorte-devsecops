@@ -26,6 +26,12 @@ variable "key_lookup_path" {
   default     = "/api/v1/pix/keys/"
 }
 
+variable "payment_path" {
+  description = "Rota de pagamento: única que aceita POST (com corpo JSON de até 1 KB)"
+  type        = string
+  default     = "/api/v1/pix/payments"
+}
+
 variable "http_client_ua_action" {
   description = <<-EOT
     Ação para clientes HTTP genéricos (curl, python-requests, Go-http-client, wget...).

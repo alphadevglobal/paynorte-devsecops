@@ -5,6 +5,11 @@ Tudo foi criado por Terraform; o console serve para mostrar o mesmo resultado pe
 vazia (o WAF mostra "Nenhum recurso" em Ohio, por exemplo): troque para **América do Sul (São Paulo)**
 no seletor do canto superior direito. Os links não carregam ID de conta; entre antes na conta indicada.
 
+**Várias sessões no navegador:** com o console em modo multissessão, o link abre antes a tela
+"Choose your AWS session / AWS sign-ins (n/5)". Escolha a sessão da conta de workload (papel
+`AccountFullAccessRole`) e o console segue para a página do link. O WAF tem endereço global
+(`console.aws.amazon.com/wafv2/…?region=sa-east-1`); o subdomínio regional não existe para ele.
+
 **Cuidados ao compartilhar a tela:** não clicar em "Retrieve secret value" no Secrets Manager; não
 abrir chaves de acesso; o ID da conta aparece no canto superior direito (conta de laboratório,
 destruída após a avaliação).
@@ -13,9 +18,9 @@ destruída após a avaliação).
 
 | # | Mostrar | Link | O que apontar |
 |---|---|---|---|
-| 1 | WAF da API Pix | https://sa-east-1.console.aws.amazon.com/wafv2/homev2/web-acls?region=sa-east-1 | Web ACL `paynorte-lab-pix-api`: ordem das regras, regras próprias, alavanca de User-Agent em BLOCK, aba *Sampled requests* com o curl bloqueado |
+| 1 | WAF da API Pix | https://console.aws.amazon.com/wafv2/homev2/web-acls?region=sa-east-1 | Web ACL `paynorte-lab-pix-api`: ordem das regras, regras próprias, alavanca de User-Agent em BLOCK, aba *Sampled requests* com o curl bloqueado |
 | 1b | Rota pública e WAF próprio | https://sa-east-1.console.aws.amazon.com/ec2/home?region=sa-east-1#LoadBalancers: | ALB `paynorte-lab-pix-publico` (internet-facing) com a Web ACL `paynorte-lab-pix-api-publica`: aba *Sampled requests* com os ataques do GoTestWAF (`docs/teste-waf-gotestwaf.md`) |
-| 2 | IP set de emergência e padrões | https://sa-east-1.console.aws.amazon.com/wafv2/homev2/ip-sets?region=sa-east-1 | IP set vazio no dia a dia; preencher é a contenção do runbook |
+| 2 | IP set de emergência e padrões | https://console.aws.amazon.com/wafv2/homev2/ip-sets?region=sa-east-1 | IP set vazio no dia a dia; preencher é a contenção do runbook |
 | 3 | Logs do WAF | https://sa-east-1.console.aws.amazon.com/cloudwatch/home?region=sa-east-1#logsV2:log-groups/log-group/aws-waf-logs-paynorte-lab-pix-api | Retenção de 731 dias (Manual 7.4a), header Authorization mascarado |
 | 4 | ALB com mTLS | https://sa-east-1.console.aws.amazon.com/ec2/home?region=sa-east-1#LoadBalancers: | ALB **interno**, listener 443 com mTLS em modo *verify*, política TLS 1.2+ |
 | 5 | Trust store (CA dos clientes) | https://sa-east-1.console.aws.amazon.com/ec2/home?region=sa-east-1#TrustStores: | CA PayNorte em bucket com KMS |
@@ -37,9 +42,9 @@ então os links continuam valendo se o laboratório for recriado.
 | ALB interno e ALB público | https://sa-east-1.console.aws.amazon.com/ec2/home?region=sa-east-1#LoadBalancers:search=paynorte-lab | `paynorte-lab-pix` (internal, mTLS verify) e `paynorte-lab-pix-publico` (internet-facing); aba Listeners |
 | Target groups | https://sa-east-1.console.aws.amazon.com/ec2/home?region=sa-east-1#TargetGroups:search=paynorte-lab | Alvos saudáveis (health check na porta 30081) |
 | Trust store | https://sa-east-1.console.aws.amazon.com/ec2/home?region=sa-east-1#TrustStores: | `paynorte-lab-clients`: CA PayNorte que assina os certificados dos PSPs |
-| WAF: Web ACLs | https://sa-east-1.console.aws.amazon.com/wafv2/homev2/web-acls?region=sa-east-1 | `paynorte-lab-pix-api` e `paynorte-lab-pix-api-publica`: regras e Sampled requests |
-| WAF: IP sets | https://sa-east-1.console.aws.amazon.com/wafv2/homev2/ip-sets?region=sa-east-1 | `*-emergency-block`: preencher é a contenção do runbook |
-| WAF: regex sets | https://sa-east-1.console.aws.amazon.com/wafv2/homev2/regex-pattern-sets?region=sa-east-1 | `*-key-lookup-path` (formatos de chave), `*-attack-tools-ua`, `*-http-client-ua` |
+| WAF: Web ACLs | https://console.aws.amazon.com/wafv2/homev2/web-acls?region=sa-east-1 | `paynorte-lab-pix-api` e `paynorte-lab-pix-api-publica`: regras e Sampled requests |
+| WAF: IP sets | https://console.aws.amazon.com/wafv2/homev2/ip-sets?region=sa-east-1 | `*-emergency-block`: preencher é a contenção do runbook |
+| WAF: regex sets | https://console.aws.amazon.com/wafv2/homev2/regex-pattern-sets?region=sa-east-1 | `*-key-lookup-path` (formatos de chave), `*-attack-tools-ua`, `*-http-client-ua` |
 | Alarmes do CloudWatch | https://sa-east-1.console.aws.amazon.com/cloudwatch/home?region=sa-east-1#alarmsV2: | Um por regra própria do WAF, nas duas Web ACLs |
 | Grupos de log | https://sa-east-1.console.aws.amazon.com/cloudwatch/home?region=sa-east-1#logsV2:log-groups | Logs dos dois WAFs, VPC flow logs e Lambda do forwarder |
 | Chaves KMS | https://sa-east-1.console.aws.amazon.com/kms/home?region=sa-east-1#/kms/keys | Chaves gerenciadas pelo cliente, com rotação anual |

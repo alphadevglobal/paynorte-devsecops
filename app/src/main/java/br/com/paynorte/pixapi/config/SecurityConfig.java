@@ -38,7 +38,8 @@ import org.springframework.core.io.Resource;
  * Segurança da pix-api.
  *
  * API (/api/**): OAuth2 resource server. Exige JWT RS256 (fluxo client credentials, como
- * os PSPs usam), com emissor, audiência e validade conferidos, e o escopo pix.keys.read.
+ * os PSPs usam), com emissor, audiência e validade conferidos, e o escopo pix.keys.read
+ * (consulta) ou pix.payments.write (pagamento).
  * Em produção a chave pública vem do provedor de identidade (JWKS); no laboratório, de
  * um par de chaves gerado fora do Git (scripts/jwt-dev-keys.sh).
  *
@@ -53,6 +54,7 @@ import org.springframework.core.io.Resource;
 public class SecurityConfig {
 
     public static final String SCOPE_KEYS_READ = "SCOPE_pix.keys.read";
+    public static final String SCOPE_PAYMENTS_WRITE = "SCOPE_pix.payments.write";
 
     /** Documentação (Swagger UI) na porta de gestão: precisa de CSP própria para carregar JS/CSS. */
     private static final RequestMatcher DOCS = new OrRequestMatcher(
@@ -73,6 +75,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/actuator/**").hasRole("ACTUATOR")
                 .requestMatchers(HttpMethod.GET, "/api/v1/pix/keys/**").hasAuthority(SCOPE_KEYS_READ)
+                .requestMatchers(HttpMethod.POST, "/api/v1/pix/payments").hasAuthority(SCOPE_PAYMENTS_WRITE)
                 .requestMatchers("/error").permitAll()
                 .anyRequest().denyAll())
             .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))

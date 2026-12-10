@@ -119,7 +119,7 @@ public class PixKeyController {
                 .log("pix key lookup");
     }
 
-    private static String sha256Prefix(String value) {
+    static String sha256Prefix(String value) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest).substring(0, 16);

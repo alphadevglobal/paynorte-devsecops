@@ -7,8 +7,10 @@
 #   6   Clientes HTTP genéricos (curl, python-requests, Go...)                -> count | block
 #       Alavanca de incidente: no ataque real de automação, bloquear "curl" foi o que estancou.
 #       No dia a dia fica em count (rótulo + métrica) para não derrubar integrador legítimo.
-#   7   Modelo positivo: só GET na rota de consulta, com chave em formato válido -> 403
-#   8   Limites de tamanho (path, query, corpo, Authorization)                 -> 403
+#   7   Modelo positivo: GET na consulta com chave em formato válido, ou POST    -> 403
+#       exatamente na rota de pagamento; qualquer outra coisa é bloqueada
+
+#   8   Limites de tamanho (path, query, corpo só no pagamento até 1 KB, Authorization) -> 403
 #   9   Bot Control (opcional, count na fase 1)
 #   10  Rate limit da consulta por IP                                          -> 429
 #   11  Rate limit da consulta por credencial (botnet com muitos IPs)          -> 429
@@ -273,29 +275,63 @@ resource "aws_wafv2_web_acl" "this" {
     statement {
       not_statement {
         statement {
-          and_statement {
+          or_statement {
             statement {
-              byte_match_statement {
-                search_string         = "GET"
-                positional_constraint = "EXACTLY"
-                field_to_match {
-                  method {}
+              and_statement {
+                statement {
+                  byte_match_statement {
+                    search_string         = "GET"
+                    positional_constraint = "EXACTLY"
+                    field_to_match {
+                      method {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
                 }
-                text_transformation {
-                  priority = 0
-                  type     = "NONE"
+                statement {
+                  regex_pattern_set_reference_statement {
+                    arn = aws_wafv2_regex_pattern_set.key_path.arn
+                    field_to_match {
+                      uri_path {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
                 }
               }
             }
             statement {
-              regex_pattern_set_reference_statement {
-                arn = aws_wafv2_regex_pattern_set.key_path.arn
-                field_to_match {
-                  uri_path {}
+              and_statement {
+                statement {
+                  byte_match_statement {
+                    search_string         = "POST"
+                    positional_constraint = "EXACTLY"
+                    field_to_match {
+                      method {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
                 }
-                text_transformation {
-                  priority = 0
-                  type     = "NONE"
+                statement {
+                  byte_match_statement {
+                    search_string         = var.payment_path
+                    positional_constraint = "EXACTLY"
+                    field_to_match {
+                      uri_path {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
                 }
               }
             }
@@ -327,7 +363,7 @@ resource "aws_wafv2_web_acl" "this" {
         statement {
           size_constraint_statement {
             comparison_operator = "GT"
-            size                = 0 # GET de consulta não tem corpo
+            size                = 1024 # pagamento: JSON pequeno (chave, valor, descrição)
             field_to_match {
               body {
                 oversize_handling = "MATCH"
@@ -336,6 +372,42 @@ resource "aws_wafv2_web_acl" "this" {
             text_transformation {
               priority = 0
               type     = "NONE"
+            }
+          }
+        }
+        statement {
+          and_statement {
+            statement {
+              size_constraint_statement {
+                comparison_operator = "GT"
+                size                = 0 # fora do pagamento não há corpo (consulta é GET)
+                field_to_match {
+                  body {
+                    oversize_handling = "MATCH"
+                  }
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "NONE"
+                }
+              }
+            }
+            statement {
+              not_statement {
+                statement {
+                  byte_match_statement {
+                    search_string         = var.payment_path
+                    positional_constraint = "EXACTLY"
+                    field_to_match {
+                      uri_path {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+              }
             }
           }
         }
