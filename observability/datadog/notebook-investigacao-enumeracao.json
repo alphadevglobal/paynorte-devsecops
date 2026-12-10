@@ -291,6 +291,98 @@
           "type": "notebook_cells",
           "attributes": {
             "definition": {
+              "type": "toplist",
+              "title": "Tipo de ataque bloqueado pelo WAF (regra gerenciada da AWS)",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    {
+                      "data_source": "logs",
+                      "name": "q",
+                      "search": {
+                        "query": "@aws.awslogs.logGroup:aws-waf-logs-* @action:BLOCK"
+                      },
+                      "indexes": [
+                        "*"
+                      ],
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "group_by": [
+                        {
+                          "facet": "@ruleGroupList.terminatingRule.ruleId",
+                          "limit": 10,
+                          "sort": {
+                            "aggregation": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q"
+                    }
+                  ]
+                }
+              ]
+            },
+            "graph_size": "m",
+            "time": null
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "toplist",
+              "title": "Caminhos atacados (URI) no WAF",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    {
+                      "data_source": "logs",
+                      "name": "q",
+                      "search": {
+                        "query": "@aws.awslogs.logGroup:aws-waf-logs-* @action:BLOCK"
+                      },
+                      "indexes": [
+                        "*"
+                      ],
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "group_by": [
+                        {
+                          "facet": "@httpRequest.uri",
+                          "limit": 10,
+                          "sort": {
+                            "aggregation": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q"
+                    }
+                  ]
+                }
+              ]
+            },
+            "graph_size": "m",
+            "time": null
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
               "type": "markdown",
               "text": "| Tipo | Valor | Primeira vez (UTC) | Ação |\n|---|---|---|---|\n| client_id | [preencher] | | revogar credencial |\n| thumbprint do certificado (x5t#S256) | [preencher] | | revogar certificado |\n| IP | [preencher] | | IP set de emergência |\n| User-Agent | [preencher] | | regra de UA |"
             }
@@ -379,8 +471,173 @@
           "attributes": {
             "definition": {
               "type": "markdown",
+              "text": "### Pagamentos no período\n\nA consulta de chave não move dinheiro; o pagamento sim. Cruzar o cliente suspeito com pagamentos: tentativa para chave inexistente é varredura por outro caminho; pagamento liquidado para chave recém-descoberta pode ser golpe (conta laranja). O `endToEndId` identifica a transação para pedir **devolução pelo MED** ao PSP recebedor."
+            }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "toplist",
+              "title": "Pagamentos por cliente e resultado",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    {
+                      "data_source": "logs",
+                      "name": "q",
+                      "search": {
+                        "query": "service:pix-api @event:pix.payment"
+                      },
+                      "indexes": [
+                        "*"
+                      ],
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "group_by": [
+                        {
+                          "facet": "@client_id",
+                          "limit": 10,
+                          "sort": {
+                            "aggregation": "count",
+                            "order": "desc"
+                          }
+                        },
+                        {
+                          "facet": "@outcome",
+                          "limit": 10,
+                          "sort": {
+                            "aggregation": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q"
+                    }
+                  ]
+                }
+              ]
+            },
+            "graph_size": "m",
+            "time": null
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "toplist",
+              "title": "Pagamentos para chaves inexistentes, por cliente",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    {
+                      "data_source": "logs",
+                      "name": "q",
+                      "search": {
+                        "query": "service:pix-api @event:pix.payment @outcome:KEY_NOT_FOUND"
+                      },
+                      "indexes": [
+                        "*"
+                      ],
+                      "compute": {
+                        "aggregation": "count"
+                      },
+                      "group_by": [
+                        {
+                          "facet": "@client_id",
+                          "limit": 10,
+                          "sort": {
+                            "aggregation": "count",
+                            "order": "desc"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "formulas": [
+                    {
+                      "formula": "q"
+                    }
+                  ]
+                }
+              ]
+            },
+            "graph_size": "m",
+            "time": null
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "log_stream",
+              "title": "Pagamentos do período (sem PII; endToEndId para o MED)",
+              "query": "service:pix-api @event:pix.payment",
+              "indexes": [],
+              "columns": [
+                "@client_id",
+                "@key_type",
+                "@amount",
+                "@outcome",
+                "@end_to_end_id"
+              ],
+              "sort": {
+                "column": "time",
+                "order": "desc"
+              }
+            },
+            "graph_size": "l",
+            "time": null
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
               "text": "## 5. Sistemas afetados\n\n| Sistema | Afetado? | Evidência |\n|---|---|---|\n| API Pix (consulta de chaves) | [sim/não] | dashboard \"PayNorte · API Pix · Segurança\" |\n| Base interna de chaves (DICT local) | [sim/não] | volume de leitura |\n| Provedor de identidade (tokens) | [sim/não] | emissões para o client_id |\n| PKI / certificados de cliente | [sim/não] | recusas de mTLS |\n| ALB / WAF | [sim/não] | métricas e logs do WAF |"
             }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "markdown",
+              "text": "### Runtime: o atacante chegou ao container?\n\nAlertas do Falco no cluster no mesmo período. Shell ou processo inesperado no pod da API muda a classificação: deixa de ser abuso da API e vira **comprometimento** (PB-04, isolar o pod e preservar evidência antes de reiniciar)."
+            }
+          }
+        },
+        {
+          "type": "notebook_cells",
+          "attributes": {
+            "definition": {
+              "type": "log_stream",
+              "title": "Alertas do Falco (Critical e acima)",
+              "query": "source:falco @priority:(Critical OR Alert OR Emergency)",
+              "indexes": [],
+              "columns": [
+                "@rule",
+                "@output_fields.k8s.ns.name",
+                "@output_fields.k8s.pod.name",
+                "@output_fields.proc.cmdline"
+              ],
+              "sort": {
+                "column": "time",
+                "order": "desc"
+              }
+            },
+            "graph_size": "l",
+            "time": null
           }
         },
         {

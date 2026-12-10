@@ -106,6 +106,13 @@ curl --resolve pix-api.lab.paynorte.internal:8443:127.0.0.1 --cacert $M/ca.crt \
 Com `curl` sem `-A`, a resposta é **403 do WAF**: o laboratório está com a alavanca de incidente
 contra clientes HTTP genéricos ligada. Isso é esperado e faz parte da demonstração.
 
+## Tráfego simulado
+
+Um CronJob simula três PSPs consultando e pagando pelo ALB interno, e um PSP suspeito
+varrendo chaves. É o que alimenta o painel "Transações em tempo real" do Datadog. Detalhes em
+[`transacoes-simuladas.md`](transacoes-simuladas.md); resumo da última execução com
+`scripts/lab-simulador.sh status`.
+
 ## Rota pública de demonstração (sem túnel)
 
 Para testar o WAF da internet existe uma rota pública opcional (`public_demo_enabled = true` em

@@ -5,3 +5,7 @@ output "forwarder_arn" {
 output "dashboard_url" {
   value = datadog_dashboard_json.pix_security.url
 }
+
+output "transactions_dashboard_url" {
+  value = datadog_dashboard_json.pix_transactions.url
+}
