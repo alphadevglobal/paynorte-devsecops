@@ -151,7 +151,7 @@
               {
                 "data_source": "metrics",
                 "name": "q",
-                "query": "sum:aws.wafv2.blocked_requests{webacl:paynorte-lab-pix-api} by {rule}.as_count()"
+                "query": "sum:aws.wafv2.blocked_requests{webacl:paynorte-lab-pix-api*} by {webacl,rule}.as_count()"
               }
             ],
             "formulas": [

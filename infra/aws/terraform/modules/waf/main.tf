@@ -519,6 +519,54 @@ resource "aws_wafv2_web_acl" "this" {
     }
   }
 
+  # ---------- 13: cabeçalho de mTLS forjado (só em listener sem mTLS) ----------
+  # A API confia no certificado que o ALB repassa em X-Amzn-Mtls-*. Um cabeçalho forjado pelo
+  # cliente, com um token roubado, burlaria o vínculo token-certificado (RFC 8705). Testado no
+  # laboratório: o ALB já descarta esses cabeçalhos vindos do cliente (nem o WAF nem a API os
+  # recebem). Esta regra é a segunda camada, caso esse comportamento mude ou haja outro proxy.
+  dynamic "rule" {
+    for_each = var.block_mtls_header_spoofing ? [1] : []
+    content {
+      name     = "block-spoofed-mtls-header"
+      priority = 13
+      action {
+        block {
+          custom_response {
+            response_code            = 403
+            custom_response_body_key = "forbidden"
+          }
+        }
+      }
+      statement {
+        or_statement {
+          dynamic "statement" {
+            for_each = ["x-amzn-mtls-clientcert-leaf", "x-amzn-mtls-clientcert", "x-amzn-mtls-clientcert-subject"]
+            content {
+              size_constraint_statement {
+                comparison_operator = "GE"
+                size                = 0
+                field_to_match {
+                  single_header {
+                    name = statement.value
+                  }
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "NONE"
+                }
+              }
+            }
+          }
+        }
+      }
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "block-spoofed-mtls-header"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
+
   # ---------- 20: anti-flood global ----------
   rule {
     name     = "rate-global-per-ip"

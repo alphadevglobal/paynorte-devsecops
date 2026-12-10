@@ -35,6 +35,31 @@ spec:
           json_output: true
           json_include_output_property: true
           priority: notice
+        # Falcosidekick recebe os alertas e alimenta o painel web (Falcosidekick UI).
+        # Acesso só por túnel SSM (NodePort 30282, nenhuma porta aberta para fora).
+        # Login: o padrão do chart (admin:admin) é desligado; a credencial vem do Secret
+        # falcosidekick-ui-auth, gerado dentro do cluster por scripts/lab-falco.sh ui.
+        falcosidekick:
+          enabled: true
+          replicaCount: 1
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 64Mi}
+          webui:
+            enabled: true
+            replicaCount: 1
+            user: ""
+            existingSecret: falcosidekick-ui-auth
+            ttl: 7d
+            resources:
+              requests: {cpu: 20m, memory: 32Mi}
+              limits: {memory: 128Mi}
+            service: {type: NodePort, nodePort: 30282}
+            redis:
+              storageSize: 1Gi
+              resources:
+                requests: {cpu: 20m, memory: 64Mi}
+                limits: {memory: 256Mi}
         customRules:
           paynorte-rules.yaml: |-
             # A imagem da pix-api é distroless e só executa o java. Qualquer outro processo

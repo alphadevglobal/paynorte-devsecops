@@ -85,3 +85,9 @@ variable "alarm_topic_arn" {
   type        = string
   default     = ""
 }
+
+variable "block_mtls_header_spoofing" {
+  description = "Bloqueia clientes que enviam cabeçalhos X-Amzn-Mtls-* (usar em listener sem mTLS)"
+  type        = bool
+  default     = false
+}
