@@ -51,6 +51,7 @@ export AWS_PROFILE=paynorte-lab
 scripts/lab-tunnel.sh argocd    # https://localhost:9443
 scripts/lab-tunnel.sh api       # https://pix-api.lab.paynorte.internal:8443
 scripts/lab-tunnel.sh swagger   # http://localhost:8081/actuator/swagger-ui
+scripts/lab-tunnel.sh falco     # http://localhost:2802 (Falcosidekick UI)
 ```
 
 **Windows (PowerShell)**, sem precisar do repositório:
@@ -67,6 +68,9 @@ aws ssm start-session --region sa-east-1 --target $ID --document-name AWS-StartP
 # API Pix (outro terminal)
 aws ssm start-session --region sa-east-1 --target $ID --document-name AWS-StartPortForwardingSessionToRemoteHost `
   --parameters "host=$ALB,portNumber=443,localPortNumber=8443"
+# Falcosidekick UI (outro terminal)
+aws ssm start-session --region sa-east-1 --target $ID --document-name AWS-StartPortForwardingSessionToRemoteHost `
+  --parameters "host=$IP,portNumber=30282,localPortNumber=2802"
 # Swagger (outro terminal)
 aws ssm start-session --region sa-east-1 --target $ID --document-name AWS-StartPortForwardingSessionToRemoteHost `
   --parameters "host=$IP,portNumber=30081,localPortNumber=8081"
@@ -79,6 +83,7 @@ aws ssm start-session --region sa-east-1 --target $ID --document-name AWS-StartP
 | ArgoCD | https://localhost:9443 (certificado autoassinado do laboratório) | Usuário `admin`; senha inicial gerada pelo ArgoCD dentro do cluster, entregue pelo DevSecOps na hora. Em produção: SSO do Identity Center |
 | API Pix | https://pix-api.lab.paynorte.internal:8443 | Certificado de cliente emitido pela CA PayNorte + token OAuth2 vinculado ao certificado |
 | Swagger | http://localhost:8081/actuator/swagger-ui | Credencial do Actuator (Secrets Manager `paynorte/lab/pix-api-actuator`) |
+| Falcosidekick UI | http://localhost:2802 | Usuário `admin`; senha gerada no cluster: `scripts/lab-falco.sh senha-ui` copia para a área de transferência |
 
 O nome `pix-api.lab.paynorte.internal` precisa apontar para `127.0.0.1`, porque o certificado do
 servidor foi emitido para ele:
@@ -100,6 +105,20 @@ curl --resolve pix-api.lab.paynorte.internal:8443:127.0.0.1 --cacert $M/ca.crt \
 
 Com `curl` sem `-A`, a resposta é **403 do WAF**: o laboratório está com a alavanca de incidente
 contra clientes HTTP genéricos ligada. Isso é esperado e faz parte da demonstração.
+
+## Tráfego simulado
+
+Um CronJob simula três PSPs consultando e pagando pelo ALB interno, e um PSP suspeito
+varrendo chaves. É o que alimenta o painel "Transações em tempo real" do Datadog. Detalhes em
+[`transacoes-simuladas.md`](transacoes-simuladas.md); resumo da última execução com
+`scripts/lab-simulador.sh status`.
+
+## Rota pública de demonstração (sem túnel)
+
+Para testar o WAF da internet existe uma rota pública opcional (`public_demo_enabled = true` em
+`infra/aws/terraform/lab`): `terraform -chdir=infra/aws/terraform/lab output -raw public_url`. Ela
+passa por uma Web ACL com as mesmas regras e a API continua exigindo token; o teste com GoTestWAF
+está em [`teste-waf-gotestwaf.md`](teste-waf-gotestwaf.md). No Pix real a API não fica na internet.
 
 ## 5. Encerrar
 

@@ -26,6 +26,12 @@ variable "key_lookup_path" {
   default     = "/api/v1/pix/keys/"
 }
 
+variable "payment_path" {
+  description = "Rota de pagamento: única que aceita POST (com corpo JSON de até 1 KB)"
+  type        = string
+  default     = "/api/v1/pix/payments"
+}
+
 variable "http_client_ua_action" {
   description = <<-EOT
     Ação para clientes HTTP genéricos (curl, python-requests, Go-http-client, wget...).
@@ -84,4 +90,16 @@ variable "alarm_topic_arn" {
   description = "Tópico SNS para alarmes (vazio = sem notificação)"
   type        = string
   default     = ""
+}
+
+variable "block_mtls_header_spoofing" {
+  description = "Bloqueia clientes que enviam cabeçalhos X-Amzn-Mtls-* (usar em listener sem mTLS)"
+  type        = bool
+  default     = false
+}
+
+variable "private_cidrs" {
+  description = "Redes privadas (sem geolocalização) excluídas do limite de origem fora do Brasil"
+  type        = list(string)
+  default     = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
 }

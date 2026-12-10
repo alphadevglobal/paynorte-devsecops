@@ -142,16 +142,34 @@
     {
       "definition": {
         "type": "timeseries",
-        "title": "WAF: requisições bloqueadas por regra",
+        "title": "WAF: ataques bloqueados por regra",
         "show_legend": true,
         "requests": [
           {
             "response_format": "timeseries",
             "queries": [
               {
-                "data_source": "metrics",
+                "data_source": "logs",
                 "name": "q",
-                "query": "sum:aws.wafv2.blocked_requests{webacl:paynorte-lab-pix-api} by {rule}.as_count()"
+                "search": {
+                  "query": "@aws.awslogs.logGroup:aws-waf-logs-* @action:BLOCK"
+                },
+                "indexes": [
+                  "*"
+                ],
+                "compute": {
+                  "aggregation": "count"
+                },
+                "group_by": [
+                  {
+                    "facet": "@waf.rule",
+                    "limit": 10,
+                    "sort": {
+                      "aggregation": "count",
+                      "order": "desc"
+                    }
+                  }
+                ]
               }
             ],
             "formulas": [
@@ -248,6 +266,139 @@
     },
     {
       "definition": {
+        "type": "toplist",
+        "title": "WAF: tipo de ataque (regra gerenciada da AWS)",
+        "requests": [
+          {
+            "response_format": "scalar",
+            "queries": [
+              {
+                "data_source": "logs",
+                "name": "q",
+                "search": {
+                  "query": "@aws.awslogs.logGroup:aws-waf-logs-* @action:BLOCK"
+                },
+                "indexes": [
+                  "*"
+                ],
+                "compute": {
+                  "aggregation": "count"
+                },
+                "group_by": [
+                  {
+                    "facet": "@ruleGroupList.terminatingRule.ruleId",
+                    "limit": 12,
+                    "sort": {
+                      "aggregation": "count",
+                      "order": "desc"
+                    }
+                  }
+                ]
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "toplist",
+        "title": "WAF: bloqueios por Web ACL (log group)",
+        "requests": [
+          {
+            "response_format": "scalar",
+            "queries": [
+              {
+                "data_source": "logs",
+                "name": "q",
+                "search": {
+                  "query": "@aws.awslogs.logGroup:aws-waf-logs-* @action:BLOCK"
+                },
+                "indexes": [
+                  "*"
+                ],
+                "compute": {
+                  "aggregation": "count"
+                },
+                "group_by": [
+                  {
+                    "facet": "@aws.awslogs.logGroup",
+                    "limit": 5,
+                    "sort": {
+                      "aggregation": "count",
+                      "order": "desc"
+                    }
+                  }
+                ]
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "q"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "list_stream",
+        "title": "WAF: últimos ataques bloqueados",
+        "requests": [
+          {
+            "response_format": "event_list",
+            "query": {
+              "data_source": "logs_stream",
+              "query_string": "@aws.awslogs.logGroup:aws-waf-logs-* @action:BLOCK",
+              "indexes": [],
+              "storage": "hot",
+              "sort": {
+                "column": "timestamp",
+                "order": "desc"
+              }
+            },
+            "columns": [
+              {
+                "field": "timestamp",
+                "width": "auto"
+              },
+              {
+                "field": "@network.client.ip",
+                "width": "auto"
+              },
+              {
+                "field": "@httpRequest.httpMethod",
+                "width": "auto"
+              },
+              {
+                "field": "@httpRequest.uri",
+                "width": "auto"
+              },
+              {
+                "field": "@waf.rule",
+                "width": "auto"
+              },
+              {
+                "field": "@ruleGroupList.terminatingRule.ruleId",
+                "width": "auto"
+              },
+              {
+                "field": "@http.useragent",
+                "width": "auto"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
         "type": "timeseries",
         "title": "ALB: respostas 4xx/5xx do alvo",
         "show_legend": true,
@@ -258,12 +409,12 @@
               {
                 "data_source": "metrics",
                 "name": "a",
-                "query": "sum:aws.applicationelb.httpcode_target_4xx{name:paynorte-lab-pix-api}.as_count()"
+                "query": "sum:aws.applicationelb.httpcode_target_4xx{name:paynorte-lab-pix}.as_count()"
               },
               {
                 "data_source": "metrics",
                 "name": "b",
-                "query": "sum:aws.applicationelb.httpcode_target_5xx{name:paynorte-lab-pix-api}.as_count()"
+                "query": "sum:aws.applicationelb.httpcode_target_5xx{name:paynorte-lab-pix}.as_count()"
               }
             ],
             "formulas": [

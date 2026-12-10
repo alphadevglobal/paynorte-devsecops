@@ -7,20 +7,30 @@
 #   6   Clientes HTTP genéricos (curl, python-requests, Go...)                -> count | block
 #       Alavanca de incidente: no ataque real de automação, bloquear "curl" foi o que estancou.
 #       No dia a dia fica em count (rótulo + métrica) para não derrubar integrador legítimo.
-#   7   Modelo positivo: só GET na rota de consulta, com chave em formato válido -> 403
-#   8   Limites de tamanho (path, query, corpo, Authorization)                 -> 403
+#   7   Modelo positivo: GET na consulta com chave em formato válido, ou POST    -> 403
+#       exatamente na rota de pagamento; qualquer outra coisa é bloqueada
+
+#   8   Limites de tamanho (path, query, corpo só no pagamento até 1 KB, Authorization) -> 403
 #   9   Bot Control (opcional, count na fase 1)
 #   10  Rate limit da consulta por IP                                          -> 429
 #   11  Rate limit da consulta por credencial (botnet com muitos IPs)          -> 429
-#   12  Rate limit menor para origem fora do Brasil                            -> 429
+#   12  Rate limit menor para origem fora do Brasil (redes privadas excluídas)  -> 429
 #   20  Anti-flood global por IP                                               -> 429
 # O WAF não sabe se a chave existe: "chave inexistente custa mais" fica na aplicação
 # (token bucket por cliente). Defesa em profundidade.
 
 locals {
   kms_key_arn = var.logs_kms_key_arn == "" ? null : var.logs_kms_key_arn
-  # chave Pix: CPF/CNPJ, e-mail, celular (+55...) ou aleatória (UUID); aceita URL-encoding
-  key_path_regex = "^${replace(var.key_lookup_path, "/", "\\/")}[A-Za-z0-9@._%+-]{1,128}$"
+  # Modelo positivo: só os formatos de chave Pix que a API aceita (PixKeyType.java), com '+' e
+  # '@' também na forma codificada (%2B, %40). Um regex por formato (limite de 200 caracteres).
+  # Medido com GoTestWAF: a regra genérica anterior deixava passar payloads em Base64 no caminho.
+  key_prefix = "^${replace(var.key_lookup_path, "/", "\\/")}"
+  key_path_regexes = [
+    "${local.key_prefix}([0-9]{11}|[0-9]{14})$",                                              # CPF, CNPJ
+    "${local.key_prefix}(\\+|%2B)55[0-9]{10,11}$",                                            # celular
+    "${local.key_prefix}[A-Za-z0-9._%+-]{1,64}(@|%40)[A-Za-z0-9.-]{1,185}\\.[A-Za-z]{2,10}$", # e-mail
+    "${local.key_prefix}[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",       # aleatória (EVP)
+  ]
 }
 
 data "aws_caller_identity" "current" {}
@@ -32,6 +42,16 @@ resource "aws_wafv2_ip_set" "emergency" {
   scope              = "REGIONAL"
   ip_address_version = "IPV4"
   addresses          = var.emergency_block_cidrs
+}
+
+# Redes privadas (RFC 1918) não têm país: sem esta exceção, o tráfego interno (RSFN em produção,
+# VPC no laboratório) caía no limite "fora do Brasil". Achado pelo simulador de PSPs.
+resource "aws_wafv2_ip_set" "private_networks" {
+  name               = "${var.name}-private-networks"
+  description        = "Redes privadas fora do limite de origem estrangeira"
+  scope              = "REGIONAL"
+  ip_address_version = "IPV4"
+  addresses          = var.private_cidrs
 }
 
 resource "aws_wafv2_regex_pattern_set" "attack_tools" {
@@ -62,8 +82,11 @@ resource "aws_wafv2_regex_pattern_set" "key_path" {
   name        = "${var.name}-key-lookup-path"
   description = "Formato aceito da rota de consulta de chave"
   scope       = "REGIONAL"
-  regular_expression {
-    regex_string = local.key_path_regex
+  dynamic "regular_expression" {
+    for_each = local.key_path_regexes
+    content {
+      regex_string = regular_expression.value
+    }
   }
 }
 
@@ -262,29 +285,63 @@ resource "aws_wafv2_web_acl" "this" {
     statement {
       not_statement {
         statement {
-          and_statement {
+          or_statement {
             statement {
-              byte_match_statement {
-                search_string         = "GET"
-                positional_constraint = "EXACTLY"
-                field_to_match {
-                  method {}
+              and_statement {
+                statement {
+                  byte_match_statement {
+                    search_string         = "GET"
+                    positional_constraint = "EXACTLY"
+                    field_to_match {
+                      method {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
                 }
-                text_transformation {
-                  priority = 0
-                  type     = "NONE"
+                statement {
+                  regex_pattern_set_reference_statement {
+                    arn = aws_wafv2_regex_pattern_set.key_path.arn
+                    field_to_match {
+                      uri_path {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
                 }
               }
             }
             statement {
-              regex_pattern_set_reference_statement {
-                arn = aws_wafv2_regex_pattern_set.key_path.arn
-                field_to_match {
-                  uri_path {}
+              and_statement {
+                statement {
+                  byte_match_statement {
+                    search_string         = "POST"
+                    positional_constraint = "EXACTLY"
+                    field_to_match {
+                      method {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
                 }
-                text_transformation {
-                  priority = 0
-                  type     = "NONE"
+                statement {
+                  byte_match_statement {
+                    search_string         = var.payment_path
+                    positional_constraint = "EXACTLY"
+                    field_to_match {
+                      uri_path {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
                 }
               }
             }
@@ -316,7 +373,7 @@ resource "aws_wafv2_web_acl" "this" {
         statement {
           size_constraint_statement {
             comparison_operator = "GT"
-            size                = 0 # GET de consulta não tem corpo
+            size                = 1024 # pagamento: JSON pequeno (chave, valor, descrição)
             field_to_match {
               body {
                 oversize_handling = "MATCH"
@@ -325,6 +382,42 @@ resource "aws_wafv2_web_acl" "this" {
             text_transformation {
               priority = 0
               type     = "NONE"
+            }
+          }
+        }
+        statement {
+          and_statement {
+            statement {
+              size_constraint_statement {
+                comparison_operator = "GT"
+                size                = 0 # fora do pagamento não há corpo (consulta é GET)
+                field_to_match {
+                  body {
+                    oversize_handling = "MATCH"
+                  }
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "NONE"
+                }
+              }
+            }
+            statement {
+              not_statement {
+                statement {
+                  byte_match_statement {
+                    search_string         = var.payment_path
+                    positional_constraint = "EXACTLY"
+                    field_to_match {
+                      uri_path {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+              }
             }
           }
         }
@@ -502,10 +595,23 @@ resource "aws_wafv2_web_acl" "this" {
         evaluation_window_sec = 300
         aggregate_key_type    = "IP"
         scope_down_statement {
-          not_statement {
+          and_statement {
             statement {
-              geo_match_statement {
-                country_codes = ["BR"]
+              not_statement {
+                statement {
+                  geo_match_statement {
+                    country_codes = ["BR"]
+                  }
+                }
+              }
+            }
+            statement {
+              not_statement {
+                statement {
+                  ip_set_reference_statement {
+                    arn = aws_wafv2_ip_set.private_networks.arn
+                  }
+                }
               }
             }
           }
@@ -516,6 +622,54 @@ resource "aws_wafv2_web_acl" "this" {
       cloudwatch_metrics_enabled = true
       metric_name                = "rate-non-br"
       sampled_requests_enabled   = true
+    }
+  }
+
+  # ---------- 13: cabeçalho de mTLS forjado (só em listener sem mTLS) ----------
+  # A API confia no certificado que o ALB repassa em X-Amzn-Mtls-*. Um cabeçalho forjado pelo
+  # cliente, com um token roubado, burlaria o vínculo token-certificado (RFC 8705). Testado no
+  # laboratório: o ALB já descarta esses cabeçalhos vindos do cliente (nem o WAF nem a API os
+  # recebem). Esta regra é a segunda camada, caso esse comportamento mude ou haja outro proxy.
+  dynamic "rule" {
+    for_each = var.block_mtls_header_spoofing ? [1] : []
+    content {
+      name     = "block-spoofed-mtls-header"
+      priority = 13
+      action {
+        block {
+          custom_response {
+            response_code            = 403
+            custom_response_body_key = "forbidden"
+          }
+        }
+      }
+      statement {
+        or_statement {
+          dynamic "statement" {
+            for_each = ["x-amzn-mtls-clientcert-leaf", "x-amzn-mtls-clientcert", "x-amzn-mtls-clientcert-subject"]
+            content {
+              size_constraint_statement {
+                comparison_operator = "GE"
+                size                = 0
+                field_to_match {
+                  single_header {
+                    name = statement.value
+                  }
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "NONE"
+                }
+              }
+            }
+          }
+        }
+      }
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "block-spoofed-mtls-header"
+        sampled_requests_enabled   = true
+      }
     }
   }
 

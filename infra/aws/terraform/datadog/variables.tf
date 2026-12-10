@@ -30,7 +30,7 @@ variable "forwarder_version" {
 variable "log_groups" {
   description = "Log groups encaminhados ao Datadog (WAF e Flow Logs do laboratório)"
   type        = list(string)
-  default     = ["aws-waf-logs-paynorte-lab-pix-api", "/paynorte/lab/vpc-flow-logs"]
+  default     = ["aws-waf-logs-paynorte-lab-pix-api", "aws-waf-logs-paynorte-lab-pix-api-publica", "/paynorte/lab/vpc-flow-logs"]
 }
 
 variable "env" {

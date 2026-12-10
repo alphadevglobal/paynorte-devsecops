@@ -130,7 +130,7 @@ resource "aws_lb_listener_rule" "api" {
   }
   condition {
     path_pattern {
-      values = ["/api/v1/pix/keys/*"]
+      values = ["/api/v1/pix/keys/*", "/api/v1/pix/payments"]
     }
   }
 }

@@ -75,3 +75,10 @@ pix:
     refill-per-minute: 20
     hit-cost: 1
     miss-cost: 3
+  payments:
+    max-amount: 50000.00
+    night-max-amount: 1000.00
+    night-start-hour: 20
+    night-end-hour: 6
+    review-threshold: 10000.00
+    zone: America/Sao_Paulo

@@ -1,0 +1,15 @@
+# Simulador de PSPs do laboratório: tráfego Pix contínuo (consultas e pagamentos) pelo ALB interno,
+# para o painel de transações do Datadog. Entregue pelo ArgoCD (k8s/argocd/simulador.yaml).
+# O Secret pix-simulador (certificados e tokens dos PSPs + endereço do ALB) é criado fora do Git
+# por scripts/lab-simulador.sh segredos.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: pix-simulador
+resources:
+  - namespace.yaml
+  - networkpolicy.yaml
+  - cronjob.yaml
+configMapGenerator:
+  - name: simulador-script
+    files:
+      - simulador.sh
