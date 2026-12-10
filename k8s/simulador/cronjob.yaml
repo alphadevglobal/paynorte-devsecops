@@ -28,6 +28,7 @@ spec:
             runAsNonRoot: true
             runAsUser: 100
             runAsGroup: 101
+            fsGroup: 101
             seccompProfile: {type: RuntimeDefault}
           containers:
             - name: simulador
@@ -50,4 +51,4 @@ spec:
             - name: script
               configMap: {name: simulador-script}
             - name: credenciais
-              secret: {secretName: pix-simulador, defaultMode: 0400}
+              secret: {secretName: pix-simulador, defaultMode: 0440}
