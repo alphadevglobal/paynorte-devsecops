@@ -97,3 +97,9 @@ variable "block_mtls_header_spoofing" {
   type        = bool
   default     = false
 }
+
+variable "private_cidrs" {
+  description = "Redes privadas (sem geolocalização) excluídas do limite de origem fora do Brasil"
+  type        = list(string)
+  default     = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+}

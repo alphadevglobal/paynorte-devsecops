@@ -14,7 +14,7 @@
 #   9   Bot Control (opcional, count na fase 1)
 #   10  Rate limit da consulta por IP                                          -> 429
 #   11  Rate limit da consulta por credencial (botnet com muitos IPs)          -> 429
-#   12  Rate limit menor para origem fora do Brasil                            -> 429
+#   12  Rate limit menor para origem fora do Brasil (redes privadas excluídas)  -> 429
 #   20  Anti-flood global por IP                                               -> 429
 # O WAF não sabe se a chave existe: "chave inexistente custa mais" fica na aplicação
 # (token bucket por cliente). Defesa em profundidade.
@@ -42,6 +42,16 @@ resource "aws_wafv2_ip_set" "emergency" {
   scope              = "REGIONAL"
   ip_address_version = "IPV4"
   addresses          = var.emergency_block_cidrs
+}
+
+# Redes privadas (RFC 1918) não têm país: sem esta exceção, o tráfego interno (RSFN em produção,
+# VPC no laboratório) caía no limite "fora do Brasil". Achado pelo simulador de PSPs.
+resource "aws_wafv2_ip_set" "private_networks" {
+  name               = "${var.name}-private-networks"
+  description        = "Redes privadas fora do limite de origem estrangeira"
+  scope              = "REGIONAL"
+  ip_address_version = "IPV4"
+  addresses          = var.private_cidrs
 }
 
 resource "aws_wafv2_regex_pattern_set" "attack_tools" {
@@ -585,10 +595,23 @@ resource "aws_wafv2_web_acl" "this" {
         evaluation_window_sec = 300
         aggregate_key_type    = "IP"
         scope_down_statement {
-          not_statement {
+          and_statement {
             statement {
-              geo_match_statement {
-                country_codes = ["BR"]
+              not_statement {
+                statement {
+                  geo_match_statement {
+                    country_codes = ["BR"]
+                  }
+                }
+              }
+            }
+            statement {
+              not_statement {
+                statement {
+                  ip_set_reference_statement {
+                    arn = aws_wafv2_ip_set.private_networks.arn
+                  }
+                }
               }
             }
           }

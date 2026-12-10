@@ -60,6 +60,16 @@ AWS_PROFILE=paynorte-workload scripts/lab-simulador.sh            # entrega ao A
 AWS_PROFILE=paynorte-workload scripts/lab-simulador.sh status     # resumo da última execução
 ```
 
+## O que o simulador achou
+
+Na primeira hora, todas as consultas do simulador levaram 429 do WAF. A regra "origem fora do
+Brasil" (limite de 50 em 5 minutos) tratava o IP privado da VPC como estrangeiro, porque IP privado
+não tem país. Em produção, o tráfego do Pix chega pela RSFN, que também é rede privada, então os
+PSPs legítimos seriam limitados no primeiro pico.
+
+**Correção:** um IP set de redes privadas (RFC 1918) saiu dessa regra. Os outros rate limits
+continuam valendo para essas redes.
+
 ## No Datadog
 
 **Painel "PayNorte · Pix · Transações em tempo real"** (`observability/datadog/dashboard-pix-transacoes.json`):
