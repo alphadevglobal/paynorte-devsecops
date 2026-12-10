@@ -19,8 +19,16 @@
 
 locals {
   kms_key_arn = var.logs_kms_key_arn == "" ? null : var.logs_kms_key_arn
-  # chave Pix: CPF/CNPJ, e-mail, celular (+55...) ou aleatória (UUID); aceita URL-encoding
-  key_path_regex = "^${replace(var.key_lookup_path, "/", "\\/")}[A-Za-z0-9@._%+-]{1,128}$"
+  # Modelo positivo: só os formatos de chave Pix que a API aceita (PixKeyType.java), com '+' e
+  # '@' também na forma codificada (%2B, %40). Um regex por formato (limite de 200 caracteres).
+  # Medido com GoTestWAF: a regra genérica anterior deixava passar payloads em Base64 no caminho.
+  key_prefix = "^${replace(var.key_lookup_path, "/", "\\/")}"
+  key_path_regexes = [
+    "${local.key_prefix}([0-9]{11}|[0-9]{14})$",                                              # CPF, CNPJ
+    "${local.key_prefix}(\\+|%2B)55[0-9]{10,11}$",                                            # celular
+    "${local.key_prefix}[A-Za-z0-9._%+-]{1,64}(@|%40)[A-Za-z0-9.-]{1,185}\\.[A-Za-z]{2,10}$", # e-mail
+    "${local.key_prefix}[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",       # aleatória (EVP)
+  ]
 }
 
 data "aws_caller_identity" "current" {}
@@ -62,8 +70,11 @@ resource "aws_wafv2_regex_pattern_set" "key_path" {
   name        = "${var.name}-key-lookup-path"
   description = "Formato aceito da rota de consulta de chave"
   scope       = "REGIONAL"
-  regular_expression {
-    regex_string = local.key_path_regex
+  dynamic "regular_expression" {
+    for_each = local.key_path_regexes
+    content {
+      regex_string = regular_expression.value
+    }
   }
 }
 

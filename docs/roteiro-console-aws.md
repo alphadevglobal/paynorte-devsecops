@@ -13,6 +13,7 @@ destruída após a avaliação).
 | # | Mostrar | Link | O que apontar |
 |---|---|---|---|
 | 1 | WAF da API Pix | https://console.aws.amazon.com/wafv2/homev2/web-acls?region=sa-east-1 | Web ACL `paynorte-lab-pix-api`: ordem das regras, regras próprias, alavanca de User-Agent em BLOCK, aba *Sampled requests* com o curl bloqueado |
+| 1b | Rota pública e WAF próprio | https://sa-east-1.console.aws.amazon.com/ec2/home?region=sa-east-1#LoadBalancers: | ALB `paynorte-lab-pix-publico` (internet-facing) com a Web ACL `paynorte-lab-pix-api-publica`: aba *Sampled requests* com os ataques do GoTestWAF (`docs/teste-waf-gotestwaf.md`) |
 | 2 | IP set de emergência e padrões | https://console.aws.amazon.com/wafv2/homev2/ip-sets?region=sa-east-1 | IP set vazio no dia a dia; preencher é a contenção do runbook |
 | 3 | Logs do WAF | https://sa-east-1.console.aws.amazon.com/cloudwatch/home?region=sa-east-1#logsV2:log-groups/log-group/aws-waf-logs-paynorte-lab-pix-api | Retenção de 731 dias (Manual 7.4a), header Authorization mascarado |
 | 4 | ALB com mTLS | https://sa-east-1.console.aws.amazon.com/ec2/home?region=sa-east-1#LoadBalancers: | ALB **interno**, listener 443 com mTLS em modo *verify*, política TLS 1.2+ |
