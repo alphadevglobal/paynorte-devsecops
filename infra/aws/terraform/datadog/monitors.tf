@@ -44,11 +44,12 @@ resource "datadog_monitor" "mtls_rejections" {
 }
 
 resource "datadog_monitor" "waf_blocks" {
-  name    = "[Pix] WAF bloqueando automação/enumeração"
-  type    = "metric alert"
-  query   = "sum(last_5m):sum:aws.wafv2.blocked_requests{webacl:paynorte-lab-pix-api*} by {webacl,rule}.as_count() > 50"
+  name = "[Pix] WAF bloqueando automação/enumeração"
+  # Pelos logs do WAF (chegam em segundos e trazem a regra); cobre as duas Web ACLs.
+  type    = "log alert"
+  query   = "logs(\"@aws.awslogs.logGroup:aws-waf-logs-* @action:BLOCK\").index(\"*\").rollup(\"count\").by(\"@waf.rule\").last(\"5m\") > 50"
   message = <<-EOT
-    Regra {{rule.name}} ({{webacl.name}}) bloqueou {{value}} requisições em 5 minutos.
+    Regra {{[@waf.rule].name}} bloqueou {{value}} requisições em 5 minutos.
     Se for http-client-tools-ua em modo count, avaliar virar "block" (alavanca de incidente).
     ${local.runbook}
   EOT
